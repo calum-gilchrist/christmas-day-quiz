@@ -52,8 +52,14 @@ function goto(g){clearInterval(tick);return write('g',{...g,n:Math.max(Date.now(
 const answered=i=>{const a=(D.a||{})[K(i)]||{};return players().filter(([id])=>a[id]!=null&&a[id]!=='').length};
 // Answers come after rounds 2, 4 and 5. Rounds 1 and 3 just lead into the next round.
 const hold=r=>r===0||r===2,first=i=>i<40?i-i%20:40,final=i=>i<40?first(i)+19:49;
+// Ending a round early: D.cut remembers the last question asked, and the ones after it are left out of the answers
+const skipped=i=>{const c=(D.cut||{})['r'+QS[i].r];return !tb(i)&&c!=null&&QS[i].k>c};
+const after=i=>{const f=final(i);do i++;while(i<=f&&skipped(i));return i},scores=i=>goto({i:final(i),ph:final(i)===N-1?'end':'board'});
+function endRound(){const g=G(),i=g.i,q=QS[i];
+if(g.ph==='ans'){const f=final(i);for(let j=i;j<=f;j++)if(!skipped(j)&&!(D.m||{})[K(j)])write('m/'+K(j),{_:0,...mark(j)});return scores(i)}
+write('cut/r'+q.r,g.ph==='clip'?q.k-1:q.k);return goto({i:i-q.k+9,ph:hold(q.r)?'break':'mark'})}
 const clip=q=>q.media&&q.media[0]==='v';
-const ask=(i,e)=>{if((D.m||{})[K(i)])write('m/'+K(i),null);return goto({i,ph:clip(QS[i])?'clip':'q',...(e?{e}:{})})};
+const ask=(i,e)=>{if((D.cut||{})['r'+QS[i].r]!=null)write('cut/r'+QS[i].r,null);if((D.m||{})[K(i)])write('m/'+K(i),null);return goto({i,ph:clip(QS[i])?'clip':'q',...(e?{e}:{})})};
 const show=i=>{const e=G().e;if(!(D.m||{})[K(i)])write('m/'+K(i),{_:0,...mark(i)});return goto({i,ph:'ans',...(tb(i)&&e?{e}:{})})};
 const nextTie=()=>{for(let i=N;i<QS.length;i++)if(!(D.m||{})[K(i)])return i;return 0};
 function step(){const g=G(),i=g.i,q=QS[i];
@@ -64,16 +70,17 @@ if(g.ph==='q'&&!(players().length&&answered(i)>=players().length))return goto({.
 if(g.ph==='count')return goto({...g,ph:'lock'});
 if(g.ph==='q'||g.ph==='lock')return tb(i)?show(i):q.k<9?ask(i+1):goto({i,ph:hold(q.r)?'break':'mark'});
 if(g.ph==='break'||g.ph==='board')return ask(i+1);
-if(g.ph==='mark')return show(first(i));
-if(g.ph==='ans')return tb(i)||i===N-1?goto({i,ph:'end'}):q.k<9||hold(q.r)?show(i+1):goto({i,ph:'board'});
+if(g.ph==='mark'){const f=first(i),j=skipped(f)?after(f):f;return j>final(i)||j>=N?scores(i):show(j)}
+if(g.ph==='ans'){if(tb(i))return goto({i,ph:'end'});const j=after(i);return j<=final(i)?show(j):scores(i)}
 if(g.ph==='end'){const l=leaders(),n=nextTie();if(l.length>1&&n)return ask(n,Object.fromEntries(l.map(x=>[x.id,1])))}}
 function back(){const g=G(),i=g.i,q=QS[i];
 if(g.ph==='count'||g.ph==='lock')return goto({...g,ph:'q'});
 if(g.ph==='q'&&clip(q))return ask(i);
 if(g.ph==='q'||g.ph==='clip')return tb(i)?goto({i:N-1,ph:'end'}):q.k?ask(i-1):i?goto({i:i-1,ph:hold(q.r-1)?'break':'board'}):goto({i:-1,ph:'lobby'});
-if(g.ph==='break'||g.ph==='mark')return ask(i);
-if(g.ph==='ans')return tb(i)?ask(i,g.e):i===first(i)?goto({i:final(i),ph:'mark'}):show(i-1);
-return show(g.ph==='end'?N-1:i)}
+if(g.ph==='break'||g.ph==='mark'){let j=i;while(q.k-(i-j)>0&&skipped(j))j--;return ask(j)}
+if(g.ph==='ans')return tb(i)?ask(i,g.e):prev(i-1);
+return prev(g.ph==='end'?N-1:i)}
+function prev(j){const f=j<0?0:first(j);const top=G().ph==='ans'?first(G().i):f;while(j>=top&&skipped(j))j--;return j<top?goto({i:final(top),ph:'mark'}):show(j)}
 const clipHTML=q=>{const [,id,from,to]=q.media;return `<iframe id="yt" class="vid" allow="autoplay; encrypted-media; fullscreen" referrerpolicy="strict-origin-when-cross-origin" title="Film clip" src="https://www.youtube.com/embed/${id}?autoplay=1&start=${from}&end=${to}&rel=0&playsinline=1&iv_load_policy=3&enablejsapi=1&origin=${encodeURIComponent(location.origin)}"></iframe>`};
 // When the clip reaches its end, the question comes up by itself
 function watchClip(i){if(!window.YT?.Player)return;new YT.Player('yt',{events:{onStateChange:e=>{const g=G();if(e.data===0&&g.ph==='clip'&&g.i===i){goto({i,ph:'q'});render()}},onError:()=>{if($('info'))$('info').textContent='This clip would not play'}}})}
@@ -93,7 +100,7 @@ if(g.ph==='mark')h=`<section><h1>Time for the answers</h1><p class="q">${q.r===4
 if(g.ph==='ans')h=`<header>${rd(q)}<span>Question ${q.k+1}${tb(g.i)?'':' of 10'}</span></header><section><p class="sm">${esc(q.text)}</p><div class="row"><p class="ans">${esc(q.ans[0])}</p>${q.media&&q.media[0]==='a'?mediaHTML(q):''}</div><div class="marks ${players().length>8?'many':''}" id="marks"></div></section>`;
 if(g.ph==='board')h=`<header><span>After round ${q.r+1} of 5</span><span>Next: ${esc(QS[g.i+1].round)}</span></header><section><h1>Scores so far</h1><div id="rk"></div></section>`;
 if(g.ph==='end'){const w=leaders();h=`<section><h1>${!w.length?'All done':w.length===1?esc(w[0].n)+' wins!':w.length===2?esc(w[0].n)+' and '+esc(w[1].n)+' tie!':'A '+w.length+'-way tie!'}</h1><div id="rk"></div></section>`}
-app.innerHTML=h+`<footer><div style="display:flex;gap:10px"><button class="sub" data-a="${g.ph==='lobby'||g.ph==='end'?'new':'back'}">${g.ph==='lobby'||g.ph==='end'?'New game':g.ph==='q'&&clip(q)?'Play clip again':'Back'}</button>${g.ph==='lobby'?'<button class="sub" data-a="beep">Test sound</button>':''}</div><span id="info"></span><button class="go" data-a="step" id="step"></button></footer>`;
+app.innerHTML=h+`<footer><div style="display:flex;gap:10px"><button class="sub" data-a="${g.ph==='lobby'||g.ph==='end'?'new':'back'}">${g.ph==='lobby'||g.ph==='end'?'New game':g.ph==='q'&&clip(q)?'Play clip again':'Back'}</button>${g.ph==='lobby'?'<button class="sub" data-a="beep">Test sound</button>':''}${!tb(g.i)&&['q','clip','count','lock','ans'].includes(g.ph)?`<button class="sub" data-a="endr">${g.ph==='ans'?'Skip to scores':'End round'}</button>`:''}</div><span id="info"></span><button class="go" data-a="step" id="step"></button></footer>`;
 if(g.ph==='clip')watchClip(g.i);
 if(g.ph==='lobby'){const u=location.href.split('#')[0],c=qrcode(0,'M');c.addData(u);c.make();$('qr').innerHTML=c.createSvgTag({cellSize:8,margin:24,scalable:true})}
 const au=$('au');if(au){const cut=q.media[2];au.ontimeupdate=()=>{const b=$('bar');if(b)b.style.width=Math.min(100,100*au.currentTime/(cut||au.duration||30))+'%';if(cut&&au.currentTime>=cut&&!au.paused){au.pause();au.currentTime=0}};au.onplay=au.onpause=()=>{const b=document.querySelector('[data-a=play]');if(b)b.textContent=au.paused?'Play':'Pause'};au.onerror=()=>{$('info').textContent='This song would not load. Use Back or carry on.'};song(q.media[1]).then(u=>{if(!au.isConnected)return;au.src=u;if(g.ph==='q'||au.dataset.want)au.play().catch(()=>{})})}}
@@ -104,7 +111,7 @@ if(g.ph==='q'){const c=answered(g.i);info.textContent=c+' of '+n+' answered';s.t
 if(g.ph==='clip')s.textContent='Show the question';if(g.ph==='break')s.textContent='Start round '+(q.r+2);if(g.ph==='mark')s.textContent='Show the answers'
 if(g.ph==='count'){s.textContent='Stop now';const end=(g.n||0)+10000,f=()=>{const l=Math.max(0,Math.min(10,Math.ceil((end-Date.now())/1000)));info.textContent=l?l+' seconds':'Time is up';if(!l){clearInterval(tick);goto({...g,ph:'lock'})}};tick=setInterval(f,250);f()}
 if(g.ph==='lock'){info.textContent='Pens down. '+answered(g.i)+' of '+n+' answered';s.textContent=onward}
-if(g.ph==='ans'){info.textContent='Tap a name to change a mark';const a=(D.a||{})[K(g.i)]||{},m=(D.m||{})[K(g.i)]||{};$('marks').innerHTML=players().map(([id,p])=>`<button data-m="${esc(id)}" class="${m[id]?'y':''}" aria-pressed="${!!m[id]}"><span>${esc(p.n)}<small>${esc(a[id]||'No answer')}</small></span><span>${m[id]?'+1':'0'}</span></button>`).join('');s.textContent=tb(g.i)||g.i===N-1?'Final scores':q.k<9||hold(q.r)?'Next answer':'Scores'}
+if(g.ph==='ans'){info.textContent='Tap a name to change a mark';const a=(D.a||{})[K(g.i)]||{},m=(D.m||{})[K(g.i)]||{};$('marks').innerHTML=players().map(([id,p])=>`<button data-m="${esc(id)}" class="${m[id]?'y':''}" aria-pressed="${!!m[id]}"><span>${esc(p.n)}<small>${esc(a[id]||'No answer')}</small></span><span>${m[id]?'+1':'0'}</span></button>`).join('');s.textContent=tb(g.i)||final(g.i)===N-1&&after(g.i)>=N?'Final scores':after(g.i)<=final(g.i)?'Next answer':'Scores'}
 if(g.ph==='board'||g.ph==='end'){$('rk').innerHTML=rankHTML();s.textContent='Start round '+(q.r+2);if(g.ph==='end'){s.textContent='Tiebreaker';s.hidden=!(leaders().length>1&&nextTie())}}
 if(TEST){document.querySelector('footer div').innerHTML=(clip(q)&&g.ph==='q'?'<button class="sub" data-a="back">Play clip again</button>':'')+'<button class="sub" data-a="list">All questions</button>';info.textContent='Test only';s.textContent=g.ph==='clip'?'Show the question':g.ph==='q'?'Show the answer':'Next question';s.hidden=false}
 if(!live)info.textContent='Reconnecting'}
@@ -147,6 +154,7 @@ const render=()=>TV?renderTV():renderPhone();
 let sure=0;
 app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,au=$('au');
 if(d.a==='step')step(),render();
+if(d.a==='endr'){if(!d.sure){d.sure=1;const t=b.textContent;b.textContent='Tap again to confirm';setTimeout(()=>{delete d.sure;if(b.isConnected)b.textContent=t},4000);return}endRound();render()}
 if(d.a==='list'){location.hash='test';return}
 if(d.a==='back')back(),render();
 if(d.a==='beep'){const c=new AudioContext();[523,659,784].forEach((f,i)=>{const o=c.createOscillator(),v=c.createGain();o.frequency.value=f;v.gain.value=.25;o.connect(v).connect(c.destination);o.start(c.currentTime+i*.25);o.stop(c.currentTime+i*.25+.22)})}
