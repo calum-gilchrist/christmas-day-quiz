@@ -2,61 +2,87 @@
 const DB='https://christmas-quiz-5439b-default-rtdb.europe-west1.firebasedatabase.app/'+(window.ROOM||'party');
 const app=document.getElementById('app'),$=i=>document.getElementById(i),TV=location.hash==='#board';
 const QS=ROUNDS.flatMap(([round,l],r)=>l.map(([type,text,media,opts,key],k)=>({type,text,media,opts,round,r,k,ans:JSON.parse(atob(key))})));
+const N=40,tb=i=>i>=N; // questions from N on are tiebreakers
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 // Shared state: g = where we are, p = players, a = answers, m = marks
 let D={},live=false,es;
 const G=()=>D.g||{i:-1,ph:'lobby'},K=i=>'q'+i,P=()=>Object.entries(D.p||{}).filter(([,p])=>p&&typeof p.n==='string');
 const put=(path,v)=>{let o=D;const k=path.split('/').filter(Boolean);if(!k.length){D=v||{};return}for(const x of k.slice(0,-1))o=o[x]=o[x]&&typeof o[x]==='object'?o[x]:{};const z=k[k.length-1];if(v===null)delete o[z];else o[z]=v};
-async function send(path,v){for(let n=0;n<40;n++){try{const r=await fetch(DB+'/'+path+'.json',{method:'PUT',body:JSON.stringify(v),signal:AbortSignal.timeout(7000)});if(r.ok)return true}catch{}await new Promise(r=>setTimeout(r,Math.min(500*(n+1),4000)))}return false}
-const write=(path,v)=>{put(path,v);return send(path,v)};
+async function call(method,path,v){for(let n=0;n<40;n++){try{const r=await fetch(DB+path+'.json',{method,body:JSON.stringify(v),signal:AbortSignal.timeout(7000)});if(r.ok)return true}catch{}await new Promise(r=>setTimeout(r,Math.min(500*(n+1),4000)))}return false}
+// Saves go one at a time, in order, and anything waiting is sent together, so phones never lag behind the TV
+const queue=[];let sending=false;
+const clash=(a,b)=>a!==b&&(a.startsWith(b+'/')||b.startsWith(a+'/'));
+function write(path,v){put(path,v);v=v===null?null:JSON.parse(JSON.stringify(v));let b=queue[queue.length-1];
+if(!path||!b||b.busy||b.root||Object.keys(b.v).some(k=>clash(k,path))){b={v:{},root:!path};b.done=new Promise(r=>b.end=r);queue.push(b)}
+if(path)b.v[path]=v;else b.v=v;pump();return b.done}
+async function pump(){if(sending)return;sending=true;while(queue.length){const b=queue[0];b.busy=true;b.end(await call(b.root?'PUT':'PATCH','',b.v));queue.shift()}sending=false}
+// Ignore news about the game that is older than what this screen already knows
+const take=(path,v)=>{const now=D.g;if(path==='/g'&&now&&v&&v.n<now.n)return;put(path,v);if(path==='/'&&TV&&now&&D.g&&D.g.n<now.n)D.g=now};
 function connect(){es?.close();es=new EventSource(DB+'.json');
-es.addEventListener('put',e=>{const {path,data}=JSON.parse(e.data);put(path,data);live=true;render()});
-es.addEventListener('patch',e=>{const {path,data}=JSON.parse(e.data);for(const k in data)put(path+'/'+k,data[k]);render()});
+es.addEventListener('put',e=>{const {path,data}=JSON.parse(e.data);take(path,data);live=true;render()});
+es.addEventListener('patch',e=>{const {path,data}=JSON.parse(e.data);for(const k in data)take((path==='/'?'':path)+'/'+k,data[k]);render()});
 es.onerror=()=>{live=false;render();if(es.readyState===2)setTimeout(connect,3000)}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){connect();awake()}});
 const awake=()=>navigator.wakeLock?.request('screen').catch(()=>{});
-const total=id=>Object.values(D.m||{}).reduce((t,q)=>t+(q&&q[id]?1:0),0);
-const table=()=>{const l=P().map(([id,p])=>({id,n:p.n,g:p.g,t:total(id)})).sort((a,b)=>b.t-a.t||a.n.localeCompare(b.n));l.forEach(x=>x.pos=1+l.filter(y=>y.t>x.t).length);return l};
+const sum=(id,f)=>Object.entries(D.m||{}).reduce((t,[k,q])=>t+(f(+k.slice(1))&&q&&q[id]?1:0),0);
+const table=()=>{const l=P().map(([id,p])=>({id,n:p.n,g:p.g,t:sum(id,i=>!tb(i)),b:sum(id,tb)})).sort((a,b)=>b.t-a.t||b.b-a.b||a.n.localeCompare(b.n));l.forEach(x=>x.pos=1+l.filter(y=>y.t>x.t||y.t===x.t&&y.b>x.b).length);return l};
+const inTie=id=>!tb(G().i)||!!(G().e||{})[id],players=()=>P().filter(([id])=>inTie(id));
+const leaders=()=>table().filter(x=>x.pos===1&&x.t);
 
 // Marking typed answers: forgiving about capitals, punctuation, "the" and small spelling slips
 const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/&/g,' and ').replace(/['’.]/g,'').replace(/[^a-z0-9]+/g,' ').trim().replace(/^(the|a|an) /,'');
 const lev=(a,b)=>{let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]!==b[j-1]));p=c}return p[b.length]};
 const okay=(v,ans)=>{const a=norm(v);if(!a)return false;return ans.some(x=>{const b=norm(x);if(a===b)return true;if(/\d/.test(b)||b.length<4)return false;if((' '+a+' ').includes(' '+b+' '))return true;return lev(a.replace(/ /g,''),b.replace(/ /g,''))<=(b.length<6?1:b.length<9?1:2)&&a[0]===b[0]})};
 const num=v=>{const m=String(v).replace(/[, ]/g,'').match(/-?\d+(\.\d+)?/);return m?+m[0]:null};
-function mark(i){const q=QS[i],a=(D.a||{})[K(i)]||{},out={};if(q.type==='n'){const d=Object.entries(a).map(([id,v])=>[id,num(v)]).filter(x=>x[1]!==null).map(([id,v])=>[id,Math.abs(v-q.ans[0])]),best=Math.min(...d.map(x=>x[1]));d.forEach(([id,x])=>{if(x===best)out[id]=1})}
+function mark(i){const q=QS[i],a=Object.fromEntries(Object.entries((D.a||{})[K(i)]||{}).filter(([id])=>inTie(id))),out={};if(q.type==='n'){const d=Object.entries(a).map(([id,v])=>[id,num(v)]).filter(x=>x[1]!==null).map(([id,v])=>[id,Math.abs(v-q.ans[0])]),best=Math.min(...d.map(x=>x[1]));d.forEach(([id,x])=>{if(x===best)out[id]=1})}
 else for(const id in a)if(q.type==='c'?a[id]===q.ans[0]:okay(a[id],q.ans))out[id]=1;return out}
 
 /* ---------- Big screen ---------- */
 let shown='',tick;
-function goto(g){clearInterval(tick);return write('g',{...g,n:Date.now()})}
-const answered=i=>{const a=(D.a||{})[K(i)]||{};return P().filter(([id])=>a[id]!=null&&a[id]!=='').length};
-function step(){const g=G(),q=QS[g.i];
-if(g.ph==='lobby')return goto({i:0,ph:'q'});
-if(g.ph==='q'){if(P().length&&answered(g.i)>=P().length)return reveal();return goto({i:g.i,ph:'count'})}
-if(g.ph==='count'||g.ph==='lock')return reveal();
-if(g.ph==='ans'){if(q.k===9)return goto({i:g.i,ph:g.i===QS.length-1?'end':'board'});return goto({i:g.i+1,ph:'q'})}
-if(g.ph==='board')return goto({i:g.i+1,ph:'q'})}
-function reveal(){const i=G().i;write('m/'+K(i),{_:0,...mark(i)});goto({i,ph:'ans'})}
-function back(){const g=G();if(g.ph==='ans'||g.ph==='count'||g.ph==='lock')return goto({i:g.i,ph:'q'});if(g.ph==='board'||g.ph==='end')return goto({i:g.i,ph:'ans'});if(g.i>0)return goto({i:g.i-1,ph:'ans'})}
+function goto(g){clearInterval(tick);return write('g',{...g,n:Math.max(Date.now(),(G().n||0)+1)})}
+const answered=i=>{const a=(D.a||{})[K(i)]||{};return players().filter(([id])=>a[id]!=null&&a[id]!=='').length};
+const first=i=>i<20?0:i-i%10; // where a review starts: rounds 1 and 2 are reviewed together
+const ask=(i,e)=>{if((D.m||{})[K(i)])write('m/'+K(i),null);return goto({i,ph:'q',...(e?{e}:{})})};
+const show=i=>{const e=G().e;if(!(D.m||{})[K(i)])write('m/'+K(i),{_:0,...mark(i)});return goto({i,ph:'ans',...(tb(i)&&e?{e}:{})})};
+const nextTie=()=>{for(let i=N;i<QS.length;i++)if(!(D.m||{})[K(i)])return i;return 0};
+function step(){const g=G(),i=g.i,q=QS[i];
+if(g.ph==='lobby')return ask(0);
+if(g.ph==='q'&&!(players().length&&answered(i)>=players().length))return goto({...g,ph:'count'});
+if(g.ph==='count')return goto({...g,ph:'lock'});
+if(g.ph==='q'||g.ph==='lock')return tb(i)?show(i):q.k<9?ask(i+1):goto({i,ph:q.r?'mark':'break'});
+if(g.ph==='break'||g.ph==='board')return ask(i+1);
+if(g.ph==='mark')return show(first(i));
+if(g.ph==='ans')return tb(i)||i===N-1?goto({i,ph:'end'}):q.k<9||i===9?show(i+1):goto({i,ph:'board'});
+if(g.ph==='end'){const l=leaders(),n=nextTie();if(l.length>1&&n)return ask(n,Object.fromEntries(l.map(x=>[x.id,1])))}}
+function back(){const g=G(),i=g.i,q=QS[i];
+if(g.ph==='count'||g.ph==='lock')return goto({...g,ph:'q'});
+if(g.ph==='q')return tb(i)?goto({i:N-1,ph:'end'}):q.k?ask(i-1):i===10?goto({i:9,ph:'break'}):i?goto({i:i-1,ph:'board'}):goto({i:-1,ph:'lobby'});
+if(g.ph==='break'||g.ph==='mark')return ask(i);
+if(g.ph==='ans')return tb(i)?ask(i,g.e):i===first(i)?goto({i:i<20?19:i+9,ph:'mark'}):show(i-1);
+return show(g.ph==='end'?N-1:i)}
 const mediaHTML=q=>!q.media?'':q.media[0]==='v'?`<iframe class="vid" allow="autoplay; encrypted-media; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" title="Film clip" src="https://www.youtube.com/embed/${q.media[1]}?autoplay=1&rel=0&playsinline=1"></iframe>`:`<div class="aud"><button class="go" data-a="play">Play</button><div class="t"><i id="bar"></i></div><button class="sub" data-a="again">Start again</button><audio id="au" src="${q.media[1]}" preload="auto"></audio></div>`;
-const rankHTML=()=>`<div class="rank">${table().map(x=>`<div class="line"><span>${x.pos}. ${esc(x.n)}</span><b>${x.t}</b></div>`).join('')}</div>`;
+const rankHTML=()=>`<div class="rank">${table().map(x=>`<div class="line"><span>${x.pos}. ${esc(x.n)}</span><b>${x.t}${x.b?' + '+x.b:''}</b></div>`).join('')}</div>`;
 function renderTV(){const g=G(),q=QS[g.i],id=g.i+(g.ph==='count'||g.ph==='lock'?'q':g.ph);app.className='tv';
 if(shown!==id){shown=id;let h='';
 if(g.ph==='lobby')h=`<h1>Christmas Day quiz</h1><div class="two"><div><div id="qr"></div><p>Point your phone's camera at the code</p></div><div><h2 id="cnt"></h2><div class="chips" id="who"></div></div></div>`;
-if(g.ph==='q'||g.ph==='count'||g.ph==='lock')h=`<header><span>${esc(q.round)}</span><span>Question ${q.k+1} of 10</span></header><section><p class="q">${esc(q.text)}</p>${mediaHTML(q)}${q.opts?`<div class="opts">${q.opts.map(o=>`<div>${esc(o)}</div>`).join('')}</div>`:''}</section>`;
-if(g.ph==='ans')h=`<header><span>${esc(q.round)}</span><span>Question ${q.k+1} of 10</span></header><section><p style="margin:0;font-weight:800;font-size:22px">${esc(q.text)}</p><p class="ans">${esc(q.ans[0])}</p><div class="marks" id="marks"></div><p>Yellow is a point. Tap a name to change it.</p></section>`;
-if(g.ph==='board')h=`<header><span>After round ${q.r+1} of ${ROUNDS.length}</span><span>Next: ${esc(QS[g.i+1].round)}</span></header><section><h1>Scores so far</h1><div id="rk"></div></section>`;
-if(g.ph==='end'){const t=table(),w=t.filter(x=>x.pos===1&&x.t);h=`<section><h1>${w.length?esc(w.map(x=>x.n).join(' and '))+(w.length>1?' tie!':' wins!'):'All done'}</h1><div id="rk"></div>${t.some(x=>x.g)?`<h2 style="margin-top:26px">Christmas number one guesses</h2><div class="rank">${t.filter(x=>x.g).map(x=>`<div class="line"><span>${esc(x.n)}</span><span>${esc(x.g)}</span></div>`).join('')}</div>`:''}</section>`}
+if(g.ph==='q'||g.ph==='count'||g.ph==='lock')h=`<header><span>${esc(q.round)}</span><span>Question ${q.k+1}${tb(g.i)?'':' of 10'}</span></header><section><p class="q">${esc(q.text)}</p>${mediaHTML(q)}${q.opts?`<div class="opts">${q.opts.map(o=>`<div>${esc(o)}</div>`).join('')}</div>`:''}</section>`;
+if(g.ph==='break')h=`<section><h1>That's round ${q.r+1} done</h1><p class="q">Answers come after round 2. Next up: ${esc(QS[g.i+1].round)}</p></section>`;
+if(g.ph==='mark')h=`<section><h1>Time for the answers</h1><p class="q">${q.r===1?'Rounds 1 and 2':'Round '+(q.r+1)}, then the scores.</p></section>`;
+if(g.ph==='ans')h=`<header><span>Answers: ${esc(q.round)}</span><span>Question ${q.k+1}${tb(g.i)?'':' of 10'}</span></header><section><p style="margin:0;font-weight:800;font-size:22px">${esc(q.text)}</p><p class="ans">${esc(q.ans[0])}</p>${q.media&&q.media[0]==='a'?mediaHTML(q)+'<p></p>':''}<div class="marks" id="marks"></div><p>Yellow is a point. Tap a name to change it.</p></section>`;
+if(g.ph==='board')h=`<header><span>After round ${q.r+1} of 4</span><span>Next: ${esc(QS[g.i+1].round)}</span></header><section><h1>Scores so far</h1><div id="rk"></div></section>`;
+if(g.ph==='end'){const t=table(),w=leaders();h=`<section><h1>${w.length?esc(w.map(x=>x.n).join(' and '))+(w.length>1?' tie!':' wins!'):'All done'}</h1><div id="rk"></div>${t.some(x=>x.g)?`<h2 style="margin-top:26px">Christmas number one guesses</h2><div class="rank">${t.filter(x=>x.g).map(x=>`<div class="line"><span>${esc(x.n)}</span><span>${esc(x.g)}</span></div>`).join('')}</div>`:''}</section>`}
 app.innerHTML=h+`<footer><div style="display:flex;gap:10px"><button class="sub" data-a="${g.ph==='lobby'||g.ph==='end'?'new':'back'}">${g.ph==='lobby'||g.ph==='end'?'New game':'Back'}</button>${g.ph==='lobby'?'<button class="sub" data-a="beep">Test sound</button>':''}</div><span id="info"></span><button class="go" data-a="step" id="step"></button></footer>`;
 if(g.ph==='lobby'){const u=location.href.split('#')[0],c=qrcode(0,'M');c.addData(u);c.make();$('qr').innerHTML=c.createSvgTag({cellSize:8,margin:24,scalable:true})}
-const au=$('au');if(au){au.ontimeupdate=()=>{const b=$('bar');if(b)b.style.width=100*au.currentTime/(au.duration||30)+'%'};au.onplay=au.onpause=()=>{const b=document.querySelector('[data-a=play]');if(b)b.textContent=au.paused?'Play':'Pause'};au.onerror=()=>{$('info').textContent='This song would not load. Use Back or carry on.'};au.play().catch(()=>{})}}
-const s=$('step'),info=$('info'),n=P().length;clearInterval(tick);
+const au=$('au');if(au){au.ontimeupdate=()=>{const b=$('bar');if(b)b.style.width=100*au.currentTime/(au.duration||30)+'%'};au.onplay=au.onpause=()=>{const b=document.querySelector('[data-a=play]');if(b)b.textContent=au.paused?'Play':'Pause'};au.onerror=()=>{$('info').textContent='This song would not load. Use Back or carry on.'};if(g.ph==='q')au.play().catch(()=>{})}}
+const s=$('step'),info=$('info'),n=players().length;clearInterval(tick);
+const onward=tb(g.i)?'Show the answer':q&&q.k<9?'Next question':'Finish round';
 if(g.ph==='lobby'){$('cnt').textContent=n?n+(n===1?' player is in':' players are in'):'Waiting for players';$('who').innerHTML=P().map(([id,p])=>`<button data-x="${esc(id)}" title="Remove">${esc(p.n)}</button>`).join('');s.textContent='Start the quiz';s.disabled=!n;info.textContent=''}
-if(g.ph==='q'){const c=answered(g.i);info.textContent=c+' of '+n+' answered';s.textContent=n&&c>=n?'Show the answer':'10 seconds left'}
-if(g.ph==='count'){s.textContent='Show the answer now';const end=(g.n||0)+10000,f=()=>{const l=Math.max(0,Math.min(10,Math.ceil((end-Date.now())/1000)));info.textContent=l?l+' seconds':'Time is up';if(!l){clearInterval(tick);goto({i:g.i,ph:'lock'})}};tick=setInterval(f,250);f()}
-if(g.ph==='lock'){info.textContent='Pens down. '+answered(g.i)+' of '+n+' answered';s.textContent='Show the answer'}
-if(g.ph==='ans'){const a=(D.a||{})[K(g.i)]||{},m=(D.m||{})[K(g.i)]||{};$('marks').innerHTML=P().map(([id,p])=>`<button data-m="${esc(id)}" class="${m[id]?'y':''}" aria-pressed="${!!m[id]}"><span>${esc(p.n)}<small>${esc(a[id]||'No answer')}</small></span><span>${m[id]?'+1':'0'}</span></button>`).join('');s.textContent=q.k<9?'Next question':g.i===QS.length-1?'Final scores':'Scores'}
-if(g.ph==='board'||g.ph==='end'){$('rk').innerHTML=rankHTML();s.textContent='Start round '+(q.r+2);s.hidden=g.ph==='end'}
+if(g.ph==='q'){const c=answered(g.i);info.textContent=c+' of '+n+' answered';s.textContent=n&&c>=n?onward:'10 seconds left'}
+if(g.ph==='break')s.textContent='Start round 2';if(g.ph==='mark')s.textContent='Show the answers'
+if(g.ph==='count'){s.textContent='Stop now';const end=(g.n||0)+10000,f=()=>{const l=Math.max(0,Math.min(10,Math.ceil((end-Date.now())/1000)));info.textContent=l?l+' seconds':'Time is up';if(!l){clearInterval(tick);goto({...g,ph:'lock'})}};tick=setInterval(f,250);f()}
+if(g.ph==='lock'){info.textContent='Pens down. '+answered(g.i)+' of '+n+' answered';s.textContent=onward}
+if(g.ph==='ans'){const a=(D.a||{})[K(g.i)]||{},m=(D.m||{})[K(g.i)]||{};$('marks').innerHTML=players().map(([id,p])=>`<button data-m="${esc(id)}" class="${m[id]?'y':''}" aria-pressed="${!!m[id]}"><span>${esc(p.n)}<small>${esc(a[id]||'No answer')}</small></span><span>${m[id]?'+1':'0'}</span></button>`).join('');s.textContent=tb(g.i)||g.i===N-1?'Final scores':q.k<9||g.i===9?'Next answer':'Scores'}
+if(g.ph==='board'||g.ph==='end'){$('rk').innerHTML=rankHTML();s.textContent='Start round '+(q.r+2);if(g.ph==='end'){s.textContent='Tiebreaker';s.hidden=!(leaders().length>1&&nextTie())}}
 if(!live)info.textContent='Reconnecting'}
 
 /* ---------- Phones ---------- */
@@ -66,13 +92,15 @@ const keep=()=>{try{localStorage.setItem('xq',JSON.stringify(me))}catch{}};
 async function submit(v){const i=G().i;v=String(v).trim().slice(0,80);if(!v)return;sent=v;busy=true;note();const ok=await write('a/'+K(i)+'/'+me.id,v);busy=false;if(!ok)sent='';note()}
 function note(){const e=$('note');if(!e)return;const g=G();e.textContent=busy?'Sending':sent?'Answer in: '+sent+(g.ph==='lock'?'':'. You can still change it.'):g.ph==='lock'?'Time is up':'';}
 function renderPhone(){const g=G(),q=QS[g.i],inn=!!(D.p||{})[me.id];if(!live&&!D.g&&!D.p&&!view){return}
-const open=g.ph==='q'||g.ph==='count'||g.ph==='lock',id=!inn?'join':open?g.i+'q':g.i+g.ph;
+const out=tb(g.i)&&!inTie(me.id),open=!out&&(g.ph==='q'||g.ph==='count'||g.ph==='lock'),id=!inn?'join':open?g.i+'q':g.i+g.ph;
 if(view!==id){view=id;clearInterval(cd);cd=0;let h='';
 if(!inn)h=`<h1>Christmas Day quiz</h1><p>Watch the big screen for the questions and answer on here.</p><label for="name">Your name or team</label><input id="name" maxlength="20" autocomplete="off" value="${esc(me.n)}"><label for="guess">Which song will be Christmas number one? (optional)</label><input id="guess" maxlength="50" autocomplete="off" value="${esc(me.g)}"><button class="go" data-a="join">Join in</button>`;
 else if(g.ph==='lobby')h=`<h1>You're in, ${esc(me.n)}</h1><p>Watch the big screen. The first question will appear here when the quiz starts.</p>`;
 else if(open){sent=((D.a||{})[K(g.i)]||{})[me.id]||'';draft=sent;h=`<p>${esc(q.round)}, question ${q.k+1}</p><p class="q">${esc(q.text)}</p>`+(q.opts?q.opts.map(o=>`<button data-o="${esc(o)}">${esc(o)}</button>`).join(''):`<label for="in">Your answer</label><input id="in" maxlength="80" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send" ${q.type==='n'?'inputmode="numeric"':''} value="${esc(sent)}"><button class="go" data-a="send">Send answer</button>`)+`<p class="note" id="note" role="status"></p><p class="big" id="cd"></p>`}
-else if(g.ph==='ans')h=`<p>${esc(q.text)}</p><p class="big" id="res" style="font-size:46px"></p><p class="q">Answer: ${esc(q.ans[0])}</p><p id="mine"></p><p id="tot"></p>`;
-else h=`<h1>${g.ph==='end'?'Final score':'Scores so far'}</h1><p class="big" id="tot2"></p><p id="tot"></p>`;
+else if(out&&g.ph!=='end')h=`<h1>Tiebreaker</h1><p>Watch the big screen: ${esc(players().map(([,p])=>p.n).join(' against '))}.</p>`;
+else if(g.ph==='break'||g.ph==='mark')h=`<h1>Round ${q.r+1} done</h1><p>${g.ph==='mark'?'Watch the big screen for the answers.':'Next round coming up. Answers come after round 2.'}</p>`;
+else if(g.ph==='ans')h=`<p>${esc(q.text)}</p><p class="big" id="res" style="font-size:46px"></p><p class="q">Answer: ${esc(q.ans[0])}</p><p id="mine"></p>`;
+else h=`<h1>${g.ph==='end'?'Final scores':'Scores so far'}</h1><p class="big" id="tot2"></p><p id="tot"></p>`;
 app.innerHTML=h;scrollTo(0,0)}
 if(open&&inn){note();document.querySelectorAll('[data-o]').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.o===sent);b.disabled=g.ph==='lock'});const x=$('in');if(x)x.disabled=g.ph==='lock';const b=document.querySelector('[data-a=send]');if(b)b.disabled=g.ph==='lock';
 if(g.ph==='count'&&!cd){const end=Date.now()+9000;const f=()=>{const l=Math.max(0,Math.ceil((end-Date.now())/1000));if($('cd'))$('cd').textContent=l||'';if(!l){clearInterval(cd);last()}};cd=setInterval(f,250);f()}
