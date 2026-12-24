@@ -54,3 +54,23 @@ const ROUNDS=[["Christmas crackers",[["t","What is the name of the Grinch's dog?
 ["n","How many bones are there in an adult human body? Closest wins",null,0,"WyIyMDYiXQ=="],
 ["n","In what year was Edinburgh's One O'Clock Gun first fired? Closest wins",null,0,"WyIxODYxIl0="],
 ["n","In what year was the first Harry Potter book published? Closest wins",null,0,"WyIxOTk3Il0="]]]];
+// Quiet instrumental background music for the big screen: preview address, volume that makes them all equally soft
+const CAROLS=[["https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview126/v4/fd/07/18/fd071812-9315-08ef-bcf7-f804e720dedb/mzaf_17501129931032474258.plus.aac.p.m4a", 0.176],
+["https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview126/v4/f8/01/02/f8010244-0a78-7e59-ba10-4cd4c48ff74a/mzaf_8113098029269867393.plus.aac.p.m4a", 0.182],
+["https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview126/v4/93/53/ec/9353ec20-c483-1df7-69b7-c44b1e03fea3/mzaf_7512414146105224420.plus.aac.p.m4a", 0.288],
+["https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview116/v4/2a/51/dc/2a51dc23-2bee-ad41-a49e-d11df13ec2e0/mzaf_4059578553348166136.plus.aac.p.m4a", 0.24],
+["https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview116/v4/f9/02/56/f902560c-b7ba-5db2-334f-70d85c817aa3/mzaf_17010697581695890455.plus.aac.p.m4a", 0.146],
+["https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/4e/47/3c/4e473c93-1355-2fba-50ba-8a5e19952f2f/mzaf_16377962989579956683.plus.aac.p.m4a", 0.17],
+["https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/43/20/3e/43203e6d-bac5-bd10-bdd8-62abd3a8d652/mzaf_2781128150873708954.plus.aac.p.m4a", 0.195],
+["https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/ae/46/d1/ae46d186-559d-103b-1cbf-c901099befbe/mzaf_2845407438010393841.plus.aac.p.m4a", 0.17],
+["https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview125/v4/d4/c9/37/d4c9370a-a75e-9e8e-845c-6f6d803e2054/mzaf_5360585485015078021.plus.aac.p.m4a", 0.327],
+["https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview125/v4/78/33/75/783375c5-373f-ec11-c600-cca7c1ff117c/mzaf_7096995462544521758.plus.aac.p.m4a", 0.582],
+["https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview115/v4/aa/62/98/aa629812-bbc0-2ddc-7426-14577192302b/mzaf_13531548813488060415.plus.aac.p.m4a", 0.575],
+["https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview115/v4/18/21/84/182184cf-b47b-aee2-d57a-5acd0e0c5804/mzaf_17016993438965202686.plus.aac.p.m4a", 0.473],
+["https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/25/07/f6/2507f635-d3df-53f4-23b1-96106aa36d43/mzaf_7238570442208382676.plus.aac.p.m4a", 0.372],
+["https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/f7/e3/dd/f7e3dd17-7634-8f4d-947b-4a32034a1f89/mzaf_3117697318773179446.plus.aac.p.m4a", 0.229],
+["https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/92/11/a0/9211a0e5-cf02-d007-447f-e39f463b10b9/mzaf_16771151608835606476.plus.aac.p.m4a", 0.484],
+["https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/dc/bf/84/dcbf84a9-26f0-f16c-c59b-58e537822c1e/mzaf_4459102628441866854.plus.aac.p.m4a", 0.166],
+["https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/d5/18/07/d518071d-eff7-4968-2dc0-81609e22a9cf/mzaf_6862907128114667870.plus.aac.p.m4a", 0.234],
+["https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview116/v4/7c/ea/19/7cea194a-48df-df72-2245-f3dfb5a84927/mzaf_3662076153592348081.plus.aac.p.m4a", 0.263],
+["https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/7d/68/36/7d68362a-3ea4-8651-69e6-5fcc3e7ce642/mzaf_10598676294226586219.plus.aac.p.m4a", 0.232]];

@@ -89,8 +89,18 @@ const clipHTML=q=>{const [,id,from,to]=q.media;return `<iframe id="yt" class="vi
 function watchClip(i){if(!window.YT?.Player)return;new YT.Player('yt',{events:{onStateChange:e=>{const g=G();if(e.data===0&&g.ph==='clip'&&g.i===i){goto({i,ph:'q'});render()}},onError:()=>{if($('info'))$('info').textContent='This clip would not play'}}})}
 // Songs are downloaded whole and checked before they are played, because the odd download arrives cut short
 const songs={},SONGS=QS.filter(q=>q.media&&q.media[0]==='a').map(q=>q.media[1]);let ready=0;
-const song=u=>songs[u]??=(async()=>{for(let n=0;n<8;n++){try{const r=await fetch(u,{cache:n?'reload':'default',signal:AbortSignal.timeout(30000)}),b=await r.blob(),len=+r.headers.get('content-length');if(r.ok&&b.size>1e5&&(!len||b.size===len)){ready++;if(!TEST&&G().ph==='lobby')renderTV();return URL.createObjectURL(new Blob([b],{type:'audio/mp4'}))}}catch{}await new Promise(r=>setTimeout(r,400*(n+1)))}delete songs[u];return u})();
+const song=u=>songs[u]??=(async()=>{for(let n=0;n<8;n++){try{const r=await fetch(u,{cache:n?'reload':'default',signal:AbortSignal.timeout(30000)}),b=await r.blob(),len=+r.headers.get('content-length');if(r.ok&&b.size>1e5&&(!len||b.size===len)){if(SONGS.includes(u))ready++;if(!TEST&&G().ph==='lobby')renderTV();return URL.createObjectURL(new Blob([b],{type:'audio/mp4'}))}}catch{}await new Promise(r=>setTimeout(r,400*(n+1)))}delete songs[u];return u})();
 async function loadSongs(){const l=[...SONGS];await Promise.all([1,2,3].map(async()=>{while(l.length)await song(l.shift())}))}
+// Background music: soft instrumentals that fade out for anything with its own song or clip
+const bg={on:true,m:0,list:[],now:[],busy:false};try{bg.on=localStorage.getItem('xqm')!=='0'}catch{}
+const hush=()=>{const g=G(),q=QS[g.i];return !bg.on||!!q?.media&&['clip','q','count','lock','ans'].includes(g.ph)};
+async function nextCarol(){bg.busy=true;if(!bg.list.length)bg.list=CAROLS.map(c=>[Math.random(),c]).sort((a,b)=>a[0]-b[0]).map(c=>c[1]);
+const [u,v]=bg.list[0];const src=await song(u);const a=new Audio(src);a.v=v;a.volume=0;
+try{if(!hush()){await a.play();bg.list.shift();bg.now.push(a)}}catch(e){if(e.name!=='NotAllowedError')bg.list.shift()}setTimeout(()=>{bg.busy=false},700)}
+function playCarols(){const want=hush()?0:1;bg.m=Math.max(0,Math.min(1,bg.m+(want?.04:-.2)));bg.now=bg.now.filter(a=>!a.ended&&!a.error);
+for(const a of bg.now){const left=(a.duration||30)-a.currentTime;a.volume=Math.max(0,Math.min(1,a.v*bg.m*Math.min(1,a.currentTime/2.5,left/2.5)));if(!bg.m&&!a.paused)a.pause();if(want&&a.paused)a.play().catch(()=>{})}
+if(want&&!bg.busy&&!bg.now.some(a=>(a.duration||30)-a.currentTime>2.5))nextCarol()}
+const bgLabel=()=>bg.on?'♪ On':'♪ Off',bgBtn=()=>`<button class="sub" data-a="bg" title="Background music" style="min-width:0;white-space:nowrap">${bgLabel()}</button>`;
 const mediaHTML=q=>!q.media?'':q.media[0]==='v'?'':`<div class="aud"><button class="go" data-a="play">Play</button><div class="t"><i id="bar"></i></div><button class="sub" data-a="again">Start again</button><audio id="au" preload="auto"></audio></div>`;
 const rankHTML=()=>{const t=table(),one=t.length<6,rows=one?t.length:Math.ceil(t.length/2);return `<div class="rank ${one?'one':''}">${t.map(x=>`<div class="line" style="font-size:min(clamp(26px,2.9vw,58px),${(47/rows/1.75).toFixed(2)}vh)"><span>${x.pos}. ${esc(x.n)}</span>${G().ph==='end'&&x.g?`<small>No. 1 guess: ${esc(x.g)}</small>`:''}<b>${x.t}${x.b?' + '+x.b:''}</b></div>`).join('')}</div>`};
 function renderTV(){const g=G(),q=QS[g.i],id=g.i+(g.ph==='count'||g.ph==='lock'?'q':g.ph);app.className='tv';
@@ -103,7 +113,7 @@ if(g.ph==='mark')h=`<section><h1>Time for the answers</h1><p class="q">${q.r===4
 if(g.ph==='ans')h=`<header>${rd(q)}<span>Question ${q.k+1}${tb(g.i)?'':' of 10'}</span></header><section><p class="sm">${esc(q.text)}</p><div class="row"><div><p class="ans">${esc(q.ans[0])}</p>${q.note?`<p class="sm" style="margin-bottom:2vh">${esc(q.note)}</p>`:''}</div>${q.media&&q.media[0]==='a'?mediaHTML(q):''}</div><div class="marks ${players().length>8?'many':''}" id="marks"></div></section>`;
 if(g.ph==='board')h=`<header><span>After round ${q.r+1} of 5</span><span>Next: ${esc(QS[g.i+1].round)}</span></header><section><h1>Scores so far</h1><div id="rk"></div></section>`;
 if(g.ph==='end'){const w=leaders();h=`<section><h1>${!w.length?'All done':w.length===1?esc(w[0].n)+' wins!':w.length===2?esc(w[0].n)+' and '+esc(w[1].n)+' tie!':'A '+w.length+'-way tie!'}</h1><div id="rk"></div></section>`}
-app.innerHTML=h+`<footer><div style="display:flex;gap:10px"><button class="sub" data-a="${g.ph==='lobby'||g.ph==='end'?'new':'back'}">${g.ph==='lobby'||g.ph==='end'?'New game':g.ph==='q'&&clip(q)?'Play clip again':'Back'}</button>${g.ph==='lobby'?'<button class="sub" data-a="beep">Test sound</button>':''}${!tb(g.i)&&['q','clip','count','lock','ans'].includes(g.ph)?`<button class="sub" data-a="endr">${g.ph==='ans'?'Skip to scores':'End round'}</button>`:''}<button class="sub" data-a="more" id="more" hidden>Add 30 seconds</button></div><span id="info"></span><button class="go" data-a="step" id="step"></button></footer>`;
+app.innerHTML=h+`<footer><div style="display:flex;gap:10px"><button class="sub" data-a="${g.ph==='lobby'||g.ph==='end'?'new':'back'}">${g.ph==='lobby'||g.ph==='end'?'New game':g.ph==='q'&&clip(q)?'Play clip again':'Back'}</button>${g.ph==='lobby'?'<button class="sub" data-a="beep">Test sound</button>':''}${!tb(g.i)&&['q','clip','count','lock','ans'].includes(g.ph)?`<button class="sub" data-a="endr">${g.ph==='ans'?'Skip to scores':'End round'}</button>`:''}<button class="sub" data-a="more" id="more" hidden>+30 seconds</button>${bgBtn()}</div><span id="info"></span><button class="go" data-a="step" id="step"></button></footer>`;
 if(g.ph==='clip')watchClip(g.i);
 if(g.ph==='lobby'){const u=location.href.split('#')[0],c=qrcode(0,'M');c.addData(u);c.make();$('qr').innerHTML=c.createSvgTag({cellSize:8,margin:24,scalable:true})}
 const au=$('au');if(au){const cut=q.media[2];au.ontimeupdate=()=>{const b=$('bar');if(b)b.style.width=Math.min(100,100*au.currentTime/(cut||au.duration||30))+'%';if(cut&&au.currentTime>=cut&&!au.paused){au.pause();au.currentTime=0}};au.onplay=au.onpause=()=>{const b=document.querySelector('[data-a=play]');if(b)b.textContent=au.paused?'Play':'Pause'};au.onerror=()=>{$('info').textContent='This song would not load. Use Back or carry on.'};song(q.media[1]).then(u=>{if(!au.isConnected)return;au.src=u;if(g.ph==='q'||au.dataset.want)au.play().catch(()=>{})})}}
@@ -119,7 +129,7 @@ if(g.ph==='lock'){if($('left'))$('left').textContent='Time is up';info.textConte
 if(g.ph==='ans'){info.textContent='Tap a name to change a mark';const a=(D.a||{})[K(g.i)]||{},m=(D.m||{})[K(g.i)]||{};$('marks').innerHTML=players().map(([id,p])=>`<button data-m="${esc(id)}" class="${m[id]?'y':''}" aria-pressed="${!!m[id]}"><span>${esc(p.n)}<small>${esc(a[id]||'No answer')}</small></span><span>${m[id]?'+1':'0'}</span></button>`).join('');s.textContent=tb(g.i)||final(g.i)===N-1&&after(g.i)>=N?'Final scores':after(g.i)<=final(g.i)?'Next answer':'Scores'}
 if(g.ph==='board'||g.ph==='end'){$('rk').innerHTML=rankHTML();s.textContent='Start round '+(q.r+2);if(g.ph==='end'){s.textContent='Tiebreaker';s.hidden=!(leaders().length>1&&nextTie())}}
 if($('sent')){$('sent').classList.toggle('many',n>8);$('sent').innerHTML=players().map(([id,p])=>{const y=sentIn(g.i,id);return `<span class="${y?'y':''}">${y?'✓ ':''}${esc(p.n)}</span>`}).join('');$('more').hidden=answered(g.i)>=n||g.ph==='q'&&!timed()}
-if(TEST){document.querySelector('footer div').innerHTML=(clip(q)&&g.ph==='q'?'<button class="sub" data-a="back">Play clip again</button>':'')+'<button class="sub" data-a="list">All questions</button>';info.textContent='Test only';s.textContent=g.ph==='clip'?'Show the question':g.ph==='q'?'Show the answer':'Next question';s.hidden=false}
+if(TEST){document.querySelector('footer div').innerHTML=(clip(q)&&g.ph==='q'?'<button class="sub" data-a="back">Play clip again</button>':'')+'<button class="sub" data-a="list">All questions</button>'+bgBtn();info.textContent='Test only';s.textContent=g.ph==='clip'?'Show the question':g.ph==='q'?'Show the answer':'Next question';s.hidden=false}
 if(!live)info.textContent='Reconnecting'}
 
 /* ---------- Testing single questions: #test lists them, #test-r4q1 opens one. Nothing is saved. ---------- */
@@ -163,6 +173,7 @@ if(d.a==='step')step(),render();
 if(d.a==='endr'){if(!d.sure){d.sure=1;const t=b.textContent;b.textContent='Tap again to confirm';setTimeout(()=>{delete d.sure;if(b.isConnected)b.textContent=t},4000);return}endRound();render()}
 if(d.a==='list'){location.hash='test';return}
 if(d.a==='back')back(),render();
+if(d.a==='bg'){bg.on=!bg.on;try{localStorage.setItem('xqm',bg.on?'1':'0')}catch{}b.textContent=bgLabel()}
 if(d.a==='more')moreTime(),render();
 if(d.a==='beep'){const c=new AudioContext();[523,659,784].forEach((f,i)=>{const o=c.createOscillator(),v=c.createGain();o.frequency.value=f;v.gain.value=.25;o.connect(v).connect(c.destination);o.start(c.currentTime+i*.25);o.stop(c.currentTime+i*.25+.22)})}
 if(d.a==='play'&&!au.src){au.dataset.want=1;$('info').textContent='Loading the song'}
@@ -176,4 +187,4 @@ if(d.a==='send'){submit($('in').value);$('in').blur()}
 if(d.o!=null){submit(d.o);render()}});
 app.addEventListener('keydown',e=>{if(e.key==='Enter'){if(e.target.id==='in'){submit(e.target.value);e.target.blur()}if(e.target.id==='name'||e.target.id==='guess')document.querySelector('[data-a=join]').click()}});
 addEventListener('hashchange',()=>TEST&&location.hash.startsWith('#test')?openTest():location.reload());
-connect();if(TV){document.body.className='host';const t=document.createElement('script');window.onYouTubeIframeAPIReady=()=>{if(G().ph==='clip'&&$('yt'))watchClip(G().i)};t.src='https://www.youtube.com/iframe_api';document.head.append(t);awake();TEST?openTest():(render(),loadSongs())}
+connect();if(TV){document.body.className='host';const t=document.createElement('script');window.onYouTubeIframeAPIReady=()=>{if(G().ph==='clip'&&$('yt'))watchClip(G().i)};t.src='https://www.youtube.com/iframe_api';document.head.append(t);awake();setInterval(playCarols,100);TEST?openTest():(render(),loadSongs().then(async()=>{for(const [u] of CAROLS)await song(u)}))}
