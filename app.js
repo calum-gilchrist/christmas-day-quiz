@@ -41,7 +41,8 @@ else for(const id in a)if(q.type==='c'?a[id]===q.ans[0]:okay(a[id],q.ans))out[id
 let shown='',tick;
 function goto(g){clearInterval(tick);return write('g',{...g,n:Math.max(Date.now(),(G().n||0)+1)})}
 const answered=i=>{const a=(D.a||{})[K(i)]||{};return players().filter(([id])=>a[id]!=null&&a[id]!=='').length};
-const first=i=>i<20?0:i-i%10; // where a review starts: rounds 1 and 2 are reviewed together
+// Answers come after rounds 2, 4 and 5. Rounds 1 and 3 just lead into the next round.
+const hold=r=>r===0||r===2,first=i=>i<40?i-i%20:40,final=i=>i<40?first(i)+19:49;
 const ask=(i,e)=>{if((D.m||{})[K(i)])write('m/'+K(i),null);return goto({i,ph:'q',...(e?{e}:{})})};
 const show=i=>{const e=G().e;if(!(D.m||{})[K(i)])write('m/'+K(i),{_:0,...mark(i)});return goto({i,ph:'ans',...(tb(i)&&e?{e}:{})})};
 const nextTie=()=>{for(let i=N;i<QS.length;i++)if(!(D.m||{})[K(i)])return i;return 0};
@@ -49,16 +50,16 @@ function step(){const g=G(),i=g.i,q=QS[i];
 if(g.ph==='lobby')return ask(0);
 if(g.ph==='q'&&!(players().length&&answered(i)>=players().length))return goto({...g,ph:'count'});
 if(g.ph==='count')return goto({...g,ph:'lock'});
-if(g.ph==='q'||g.ph==='lock')return tb(i)?show(i):q.k<9?ask(i+1):goto({i,ph:q.r?'mark':'break'});
+if(g.ph==='q'||g.ph==='lock')return tb(i)?show(i):q.k<9?ask(i+1):goto({i,ph:hold(q.r)?'break':'mark'});
 if(g.ph==='break'||g.ph==='board')return ask(i+1);
 if(g.ph==='mark')return show(first(i));
-if(g.ph==='ans')return tb(i)||i===N-1?goto({i,ph:'end'}):q.k<9||i===9?show(i+1):goto({i,ph:'board'});
+if(g.ph==='ans')return tb(i)||i===N-1?goto({i,ph:'end'}):q.k<9||hold(q.r)?show(i+1):goto({i,ph:'board'});
 if(g.ph==='end'){const l=leaders(),n=nextTie();if(l.length>1&&n)return ask(n,Object.fromEntries(l.map(x=>[x.id,1])))}}
 function back(){const g=G(),i=g.i,q=QS[i];
 if(g.ph==='count'||g.ph==='lock')return goto({...g,ph:'q'});
-if(g.ph==='q')return tb(i)?goto({i:N-1,ph:'end'}):q.k?ask(i-1):i===10?goto({i:9,ph:'break'}):i?goto({i:i-1,ph:'board'}):goto({i:-1,ph:'lobby'});
+if(g.ph==='q')return tb(i)?goto({i:N-1,ph:'end'}):q.k?ask(i-1):i?goto({i:i-1,ph:hold(q.r-1)?'break':'board'}):goto({i:-1,ph:'lobby'});
 if(g.ph==='break'||g.ph==='mark')return ask(i);
-if(g.ph==='ans')return tb(i)?ask(i,g.e):i===first(i)?goto({i:i<20?19:i+9,ph:'mark'}):show(i-1);
+if(g.ph==='ans')return tb(i)?ask(i,g.e):i===first(i)?goto({i:final(i),ph:'mark'}):show(i-1);
 return show(g.ph==='end'?N-1:i)}
 const mediaHTML=q=>!q.media?'':q.media[0]==='v'?`<iframe class="vid" allow="autoplay; encrypted-media; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" title="Film clip" src="https://www.youtube.com/embed/${q.media[1]}?autoplay=1&rel=0&playsinline=1"></iframe>`:`<div class="aud"><button class="go" data-a="play">Play</button><div class="t"><i id="bar"></i></div><button class="sub" data-a="again">Start again</button><audio id="au" src="${q.media[1]}" preload="auto"></audio></div>`;
 const rankHTML=()=>`<div class="rank">${table().map(x=>`<div class="line"><span>${x.pos}. ${esc(x.n)}</span><b>${x.t}${x.b?' + '+x.b:''}</b></div>`).join('')}</div>`;
@@ -66,8 +67,8 @@ function renderTV(){const g=G(),q=QS[g.i],id=g.i+(g.ph==='count'||g.ph==='lock'?
 if(shown!==id){shown=id;let h='';
 if(g.ph==='lobby')h=`<h1>Christmas Day quiz</h1><div class="two"><div><div id="qr"></div><p>Point your phone's camera at the code</p></div><div><h2 id="cnt"></h2><div class="chips" id="who"></div></div></div>`;
 if(g.ph==='q'||g.ph==='count'||g.ph==='lock')h=`<header><span>${esc(q.round)}</span><span>Question ${q.k+1}${tb(g.i)?'':' of 10'}</span></header><section><p class="q">${esc(q.text)}</p>${mediaHTML(q)}${q.opts?`<div class="opts">${q.opts.map(o=>`<div>${esc(o)}</div>`).join('')}</div>`:''}</section>`;
-if(g.ph==='break')h=`<section><h1>That's round ${q.r+1} done</h1><p class="q">Answers come after round 2. Next up: ${esc(QS[g.i+1].round)}</p></section>`;
-if(g.ph==='mark')h=`<section><h1>Time for the answers</h1><p class="q">${q.r===1?'Rounds 1 and 2':'Round '+(q.r+1)}, then the scores.</p></section>`;
+if(g.ph==='break')h=`<section><h1>That's round ${q.r+1} done</h1><p class="q">Answers come after round ${q.r+2}. Next up: ${esc(QS[g.i+1].round)}</p></section>`;
+if(g.ph==='mark')h=`<section><h1>Time for the answers</h1><p class="q">${q.r===4?'Round 5':'Rounds '+q.r+' and '+(q.r+1)}, then the scores.</p></section>`;
 if(g.ph==='ans')h=`<header><span>Answers: ${esc(q.round)}</span><span>Question ${q.k+1}${tb(g.i)?'':' of 10'}</span></header><section><p style="margin:0;font-weight:800;font-size:22px">${esc(q.text)}</p><p class="ans">${esc(q.ans[0])}</p>${q.media&&q.media[0]==='a'?mediaHTML(q)+'<p></p>':''}<div class="marks" id="marks"></div><p>Yellow is a point. Tap a name to change it.</p></section>`;
 if(g.ph==='board')h=`<header><span>After round ${q.r+1} of 5</span><span>Next: ${esc(QS[g.i+1].round)}</span></header><section><h1>Scores so far</h1><div id="rk"></div></section>`;
 if(g.ph==='end'){const t=table(),w=leaders();h=`<section><h1>${w.length?esc(w.map(x=>x.n).join(' and '))+(w.length>1?' tie!':' wins!'):'All done'}</h1><div id="rk"></div>${t.some(x=>x.g)?`<h2 style="margin-top:26px">Christmas number one guesses</h2><div class="rank">${t.filter(x=>x.g).map(x=>`<div class="line"><span>${esc(x.n)}</span><span>${esc(x.g)}</span></div>`).join('')}</div>`:''}</section>`}
@@ -78,10 +79,10 @@ const s=$('step'),info=$('info'),n=players().length;clearInterval(tick);
 const onward=tb(g.i)?'Show the answer':q&&q.k<9?'Next question':'Finish round';
 if(g.ph==='lobby'){$('cnt').textContent=n?n+(n===1?' player is in':' players are in'):'Waiting for players';$('who').innerHTML=P().map(([id,p])=>`<button data-x="${esc(id)}" title="Remove">${esc(p.n)}</button>`).join('');s.textContent='Start the quiz';s.disabled=!n;info.textContent=''}
 if(g.ph==='q'){const c=answered(g.i);info.textContent=c+' of '+n+' answered';s.textContent=n&&c>=n?onward:'10 seconds left'}
-if(g.ph==='break')s.textContent='Start round 2';if(g.ph==='mark')s.textContent='Show the answers'
+if(g.ph==='break')s.textContent='Start round '+(q.r+2);if(g.ph==='mark')s.textContent='Show the answers'
 if(g.ph==='count'){s.textContent='Stop now';const end=(g.n||0)+10000,f=()=>{const l=Math.max(0,Math.min(10,Math.ceil((end-Date.now())/1000)));info.textContent=l?l+' seconds':'Time is up';if(!l){clearInterval(tick);goto({...g,ph:'lock'})}};tick=setInterval(f,250);f()}
 if(g.ph==='lock'){info.textContent='Pens down. '+answered(g.i)+' of '+n+' answered';s.textContent=onward}
-if(g.ph==='ans'){const a=(D.a||{})[K(g.i)]||{},m=(D.m||{})[K(g.i)]||{};$('marks').innerHTML=players().map(([id,p])=>`<button data-m="${esc(id)}" class="${m[id]?'y':''}" aria-pressed="${!!m[id]}"><span>${esc(p.n)}<small>${esc(a[id]||'No answer')}</small></span><span>${m[id]?'+1':'0'}</span></button>`).join('');s.textContent=tb(g.i)||g.i===N-1?'Final scores':q.k<9||g.i===9?'Next answer':'Scores'}
+if(g.ph==='ans'){const a=(D.a||{})[K(g.i)]||{},m=(D.m||{})[K(g.i)]||{};$('marks').innerHTML=players().map(([id,p])=>`<button data-m="${esc(id)}" class="${m[id]?'y':''}" aria-pressed="${!!m[id]}"><span>${esc(p.n)}<small>${esc(a[id]||'No answer')}</small></span><span>${m[id]?'+1':'0'}</span></button>`).join('');s.textContent=tb(g.i)||g.i===N-1?'Final scores':q.k<9||hold(q.r)?'Next answer':'Scores'}
 if(g.ph==='board'||g.ph==='end'){$('rk').innerHTML=rankHTML();s.textContent='Start round '+(q.r+2);if(g.ph==='end'){s.textContent='Tiebreaker';s.hidden=!(leaders().length>1&&nextTie())}}
 if(!live)info.textContent='Reconnecting'}
 
@@ -98,7 +99,7 @@ if(!inn)h=`<h1>Christmas Day quiz</h1><p>Watch the big screen for the questions 
 else if(g.ph==='lobby')h=`<h1>You're in, ${esc(me.n)}</h1><p>Watch the big screen. The first question will appear here when the quiz starts.</p>`;
 else if(open){sent=((D.a||{})[K(g.i)]||{})[me.id]||'';draft=sent;h=`<p>${esc(q.round)}, question ${q.k+1}</p><p class="q">${esc(q.text)}</p>`+(q.opts?q.opts.map(o=>`<button data-o="${esc(o)}">${esc(o)}</button>`).join(''):`<label for="in">Your answer</label><input id="in" maxlength="80" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send" ${q.type==='n'?'inputmode="numeric"':''} value="${esc(sent)}"><button class="go" data-a="send">Send answer</button>`)+`<p class="note" id="note" role="status"></p><p class="big" id="cd"></p>`}
 else if(out&&g.ph!=='end')h=`<h1>Tiebreaker</h1><p>Watch the big screen: ${esc(players().map(([,p])=>p.n).join(' against '))}.</p>`;
-else if(g.ph==='break'||g.ph==='mark')h=`<h1>Round ${q.r+1} done</h1><p>${g.ph==='mark'?'Watch the big screen for the answers.':'Next round coming up. Answers come after round 2.'}</p>`;
+else if(g.ph==='break'||g.ph==='mark')h=`<h1>Round ${q.r+1} done</h1><p>${g.ph==='mark'?'Watch the big screen for the answers.':'Next round coming up. Answers come after round '+(q.r+2)+'.'}</p>`;
 else if(g.ph==='ans')h=`<p>${esc(q.text)}</p><p class="big" id="res" style="font-size:46px"></p><p class="q">Answer: ${esc(q.ans[0])}</p><p id="mine"></p>`;
 else h=`<h1>${g.ph==='end'?'Final scores':'Scores so far'}</h1><p class="big" id="tot2"></p><p id="tot"></p>`;
 app.innerHTML=h;scrollTo(0,0)}
