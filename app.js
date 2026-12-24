@@ -85,8 +85,10 @@ if(g.ph==='ans')return tb(i)?ask(i,g.e):prev(i-1);
 return prev(g.ph==='end'?N-1:i)}
 function prev(j){const f=j<0?0:first(j);const top=G().ph==='ans'?first(G().i):f;while(j>=top&&skipped(j))j--;return j<top?goto({i:final(top),ph:'mark'}):show(j)}
 const clipHTML=q=>{const [,id,from,to]=q.media;return `<iframe id="yt" class="vid" allow="autoplay; encrypted-media; fullscreen" referrerpolicy="strict-origin-when-cross-origin" title="Film clip" src="https://www.youtube.com/embed/${id}?autoplay=1&start=${from}&end=${to}&rel=0&playsinline=1&iv_load_policy=3&enablejsapi=1&origin=${encodeURIComponent(location.origin)}"></iframe>`};
+// YouTube remembers a viewer's subtitle setting, so switch them off each time the player could turn them on
+const noSubs=e=>{try{e.target.setOption('captions','track',{})}catch{}try{e.target.unloadModule('captions')}catch{}};
 // When the clip reaches its end, the question comes up by itself
-function watchClip(i){if(!window.YT?.Player)return;new YT.Player('yt',{events:{onStateChange:e=>{const g=G();if(e.data===0&&g.ph==='clip'&&g.i===i){goto({i,ph:'q'});render()}},onError:()=>{if($('info'))$('info').textContent='This clip would not play'}}})}
+function watchClip(i){if(!window.YT?.Player)return;new YT.Player('yt',{events:{onReady:noSubs,onApiChange:noSubs,onStateChange:e=>{if(e.data===1)noSubs(e);const g=G();if(e.data===0&&g.ph==='clip'&&g.i===i){goto({i,ph:'q'});render()}},onError:()=>{if($('info'))$('info').textContent='This clip would not play'}}})}
 // Songs are downloaded whole and checked before they are played, because the odd download arrives cut short
 const songs={},SONGS=QS.filter(q=>q.media&&q.media[0]==='a').map(q=>q.media[1]);let ready=0;
 const song=u=>songs[u]??=(async()=>{for(let n=0;n<8;n++){try{const r=await fetch(u,{cache:n?'reload':'default',signal:AbortSignal.timeout(30000)}),b=await r.blob(),len=+r.headers.get('content-length');if(r.ok&&b.size>1e5&&(!len||b.size===len)){if(SONGS.includes(u))ready++;if(!TEST&&G().ph==='lobby')renderTV();return URL.createObjectURL(new Blob([b],{type:'audio/mp4'}))}}catch{}await new Promise(r=>setTimeout(r,400*(n+1)))}delete songs[u];return u})();
