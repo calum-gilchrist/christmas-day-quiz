@@ -1,4 +1,4 @@
-# The Gilchrist & Lewis Christmas Quiz
+# The Gilchrist - Lewis Christmas Quiz
 
 A host-led family quiz. Questions, songs and clips play on the big screen; everyone answers on their phone.
 
