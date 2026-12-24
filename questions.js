@@ -48,7 +48,7 @@ const ROUNDS=[["Christmas crackers",[["t","What is the name of the Grinch's dog?
 ["t","🍫🏭🎟️ Which film is it?",null,0,"WyJDaGFybGllIGFuZCB0aGUgQ2hvY29sYXRlIEZhY3RvcnkiLCAiV2lsbHkgV29ua2EiLCAiV2lsbHkgV29ua2EgYW5kIHRoZSBDaG9jb2xhdGUgRmFjdG9yeSIsICJXb25rYSJd"],
 ["t","What is the name of the princess Shrek marries?",null,0,"WyJGaW9uYSIsICJQcmluY2VzcyBGaW9uYSJd"],
 ["t","Which planet is closest to the Sun?",null,0,"WyJNZXJjdXJ5Il0="],
-["n","How many presents are given in total in The Twelve Days of Christmas? Closest wins",null,0,"WyIzNjQiXQ=="]]],
+["n","How many presents are given in total in The Twelve Days of Christmas? Closest wins",null,0,"WyIzNjQiXQ==",0,60]]],
 ["Tiebreaker",[["n","How many keys are there on a full-size piano? Closest wins",null,0,"WyI4OCJd"],
 ["n","How tall is Ben Nevis, in metres? Closest wins",null,0,"WyIxMzQ1Il0="],
 ["n","How many bones are there in an adult human body? Closest wins",null,0,"WyIyMDYiXQ=="],

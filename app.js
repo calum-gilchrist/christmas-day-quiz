@@ -1,7 +1,7 @@
 'use strict';
 const DB='https://christmas-quiz-5439b-default-rtdb.europe-west1.firebasedatabase.app/'+(window.ROOM||'party');
 const app=document.getElementById('app'),$=i=>document.getElementById(i),TEST=location.hash.startsWith('#test'),TV=TEST||location.hash==='#board';
-const QS=ROUNDS.flatMap(([round,l],r)=>l.map(([type,text,media,opts,key,note],k)=>({note,type,text,media,opts,round,r,k,ans:JSON.parse(atob(key))})));
+const QS=ROUNDS.flatMap(([round,l],r)=>l.map(([type,text,media,opts,key,note,limit],k)=>({note,limit,type,text,media,opts,round,r,k,ans:JSON.parse(atob(key))})));
 const N=50,tb=i=>i>=N; // questions from N on are tiebreakers
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 // Shared state: g = where we are, p = players, a = answers, m = marks
@@ -93,7 +93,7 @@ const rankHTML=()=>{const t=table(),one=t.length<6,rows=one?t.length:Math.ceil(t
 function renderTV(){const g=G(),q=QS[g.i],id=g.i+(g.ph==='count'||g.ph==='lock'?'q':g.ph);app.className='tv';
 if(shown!==id){shown=id;let h='';
 if(g.ph==='lobby')h=`<h1>The Gilchrist &amp; Lewis Christmas Quiz</h1><div class="two"><div><div id="qr"></div></div><div><p class="sm">Point your phone's camera at the code to join</p><h2 id="cnt" style="margin-top:2vh"></h2><div class="chips" id="who"></div></div></div>`;
-if(g.ph==='q'||g.ph==='count'||g.ph==='lock')h=`<header>${rd(q)}<span>Question ${q.k+1}${tb(g.i)?'':' of 10'}</span></header><section><p class="q">${esc(q.text)}</p>${mediaHTML(q)}${q.opts?`<div class="opts">${q.opts.map(o=>`<div>${esc(o)}</div>`).join('')}</div>`:''}</section>`;
+if(g.ph==='q'||g.ph==='count'||g.ph==='lock')h=`<header>${rd(q)}<span>Question ${q.k+1}${tb(g.i)?'':' of 10'}</span></header><section><p class="q">${esc(q.text)}</p>${q.limit?'<p class="big" id="left" style="font-size:15vh"></p>':''}${mediaHTML(q)}${q.opts?`<div class="opts">${q.opts.map(o=>`<div>${esc(o)}</div>`).join('')}</div>`:''}</section>`;
 if(g.ph==='clip')h=`<header>${rd(q)}<span>Watch closely</span></header><section class="clip">${clipHTML(q)}</section>`;
 if(g.ph==='break')h=`<section><h1>${pic(q.r+1)} That's round ${q.r+1} done</h1><p class="q">Answers come after round ${q.r+2}. Next up: ${esc(QS[g.i+1].round)}</p></section>`;
 if(g.ph==='mark')h=`<section><h1>Time for the answers</h1><p class="q">${q.r===4?'Round 5':'Rounds '+q.r+' and '+(q.r+1)}, then the scores.</p></section>`;
@@ -107,10 +107,12 @@ const au=$('au');if(au){const cut=q.media[2];au.ontimeupdate=()=>{const b=$('bar
 const s=$('step'),info=$('info'),n=players().length;clearInterval(tick);
 const onward=tb(g.i)?'Show the answer':q&&q.k<9?'Next question':'Finish round';
 if(g.ph==='lobby'){$('cnt').textContent=n?n+(n===1?' player is in':' players are in'):'Waiting for players';$('who').innerHTML=P().map(([id,p])=>`<button data-x="${esc(id)}" title="Remove">${esc(p.n)}</button>`).join('');s.textContent='Start the quiz';s.disabled=!n;info.textContent=ready<SONGS.length?'Loading songs: '+ready+' of '+SONGS.length:'Songs ready'}
-if(g.ph==='q'){const c=answered(g.i);info.textContent=c+' of '+n+' answered';s.textContent=n&&c>=n?onward:'10 seconds left'}
+if(g.ph==='q'){const c=answered(g.i);info.textContent=c+' of '+n+' answered';s.textContent=n&&c>=n?onward:'10 seconds left';
+// A timed question runs its own clock, then goes into the usual last 10 seconds
+if(q.limit){const end=(g.n||0)+q.limit*1000,f=()=>{const l=Math.max(0,Math.min(q.limit,Math.ceil((end-Date.now())/1000)));$('left').textContent=l||'Time is up';if(TEST){if(!l)clearInterval(tick)}else if(l<=10){clearInterval(tick);goto({...g,ph:'count'});render()}};tick=setInterval(f,250);f()}}
 if(g.ph==='clip')s.textContent='Show the question';if(g.ph==='break')s.textContent='Start round '+(q.r+2);if(g.ph==='mark')s.textContent='Show the answers'
-if(g.ph==='count'){s.textContent='Stop now';const end=(g.n||0)+10000,f=()=>{const l=Math.max(0,Math.min(10,Math.ceil((end-Date.now())/1000)));info.textContent=l?l+' seconds':'Time is up';if(!l){clearInterval(tick);goto({...g,ph:'lock'})}};tick=setInterval(f,250);f()}
-if(g.ph==='lock'){info.textContent='Pens down. '+answered(g.i)+' of '+n+' answered';s.textContent=onward}
+if(g.ph==='count'){s.textContent='Stop now';const end=(g.n||0)+10000,f=()=>{const l=Math.max(0,Math.min(10,Math.ceil((end-Date.now())/1000)));info.textContent=l?l+' seconds':'Time is up';if($('left'))$('left').textContent=l||'Time is up';if(!l){clearInterval(tick);goto({...g,ph:'lock'})}};tick=setInterval(f,250);f()}
+if(g.ph==='lock'){if($('left'))$('left').textContent='Time is up';info.textContent='Pens down. '+answered(g.i)+' of '+n+' answered';s.textContent=onward}
 if(g.ph==='ans'){info.textContent='Tap a name to change a mark';const a=(D.a||{})[K(g.i)]||{},m=(D.m||{})[K(g.i)]||{};$('marks').innerHTML=players().map(([id,p])=>`<button data-m="${esc(id)}" class="${m[id]?'y':''}" aria-pressed="${!!m[id]}"><span>${esc(p.n)}<small>${esc(a[id]||'No answer')}</small></span><span>${m[id]?'+1':'0'}</span></button>`).join('');s.textContent=tb(g.i)||final(g.i)===N-1&&after(g.i)>=N?'Final scores':after(g.i)<=final(g.i)?'Next answer':'Scores'}
 if(g.ph==='board'||g.ph==='end'){$('rk').innerHTML=rankHTML();s.textContent='Start round '+(q.r+2);if(g.ph==='end'){s.textContent='Tiebreaker';s.hidden=!(leaders().length>1&&nextTie())}}
 if(TEST){document.querySelector('footer div').innerHTML=(clip(q)&&g.ph==='q'?'<button class="sub" data-a="back">Play clip again</button>':'')+'<button class="sub" data-a="list">All questions</button>';info.textContent='Test only';s.textContent=g.ph==='clip'?'Show the question':g.ph==='q'?'Show the answer':'Next question';s.hidden=false}
@@ -133,7 +135,7 @@ const out=tb(g.i)&&!inTie(me.id),open=!out&&(g.ph==='q'||g.ph==='count'||g.ph===
 if(view!==id){view=id;clearInterval(cd);cd=0;let h='';
 if(!inn)h=`<h1>The Gilchrist &amp; Lewis Christmas Quiz</h1><p>Watch the big screen for the questions and answer on here.</p><label for="name">Your name or team</label><input id="name" maxlength="20" autocomplete="off" value="${esc(me.n)}"><label for="guess">Which song will be Christmas number one? (optional)</label><input id="guess" maxlength="50" autocomplete="off" value="${esc(me.g)}"><button class="go" data-a="join">Join in</button>`;
 else if(g.ph==='lobby')h=`<h1>You're in, ${esc(me.n)}</h1><p>Watch the big screen. The first question will appear here when the quiz starts.</p>`;
-else if(open){sent=((D.a||{})[K(g.i)]||{})[me.id]||'';draft=sent;h=`<p class="rd">${pic(q.r)}${esc(q.round)}, question ${q.k+1}</p><p class="q">${esc(q.text)}</p>`+(q.opts?q.opts.map(o=>`<button data-o="${esc(o)}">${esc(o)}</button>`).join(''):`<label for="in">Your answer</label><input id="in" maxlength="80" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send" ${q.type==='n'?'inputmode="numeric"':''} value="${esc(sent)}"><button class="go" data-a="send">Send answer</button>`)+`<p class="note" id="note" role="status"></p><p class="big" id="cd"></p>`}
+else if(open){sent=((D.a||{})[K(g.i)]||{})[me.id]||'';draft=sent;h=`<p class="rd">${pic(q.r)}${esc(q.round)}, question ${q.k+1}</p><p class="q">${esc(q.text)}</p>${q.limit?`<p>You have ${q.limit} seconds. The clock is on the big screen.</p>`:''}`+(q.opts?q.opts.map(o=>`<button data-o="${esc(o)}">${esc(o)}</button>`).join(''):`<label for="in">Your answer</label><input id="in" maxlength="80" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send" ${q.type==='n'?'inputmode="numeric"':''} value="${esc(sent)}"><button class="go" data-a="send">Send answer</button>`)+`<p class="note" id="note" role="status"></p><p class="big" id="cd"></p>`}
 else if(out&&g.ph!=='end')h=`<h1>Tiebreaker</h1><p>Watch the big screen: ${esc(players().map(([,p])=>p.n).join(' against '))}.</p>`;
 else if(g.ph==='clip')h=`<h1>Eyes on the big screen!</h1><p class="q">The question comes after the clip.</p>`;
 else if(g.ph==='break'||g.ph==='mark')h=`<h1>Round ${q.r+1} done</h1><p>${g.ph==='mark'?'Watch the big screen for the answers.':'Next round coming up. Answers come after round '+(q.r+2)+'.'}</p>`;
