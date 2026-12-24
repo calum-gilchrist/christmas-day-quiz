@@ -5,7 +5,7 @@ const ROUNDS=[["Christmas crackers",[["t","What is the name of the Grinch's dog?
 ["t","Which plant are people supposed to kiss under at Christmas?",null,0,"WyJNaXN0bGV0b2UiXQ=="],
 ["c","How many ghosts visit Scrooge in A Christmas Carol?",null,["2","3","4","5"],"WyI0Il0=","Jacob Marley, then Christmas Past, Present and Yet to Come"],
 ["t","Which country gives London the Trafalgar Square Christmas tree each year?",null,0,"WyJOb3J3YXkiXQ=="],
-["t","Who wrote the picture book The Snowman?",null,0,"WyJSYXltb25kIEJyaWdncyIsICJCcmlnZ3MiXQ=="],
+["t","In the song, what does Frosty the Snowman have for a nose?",null,0,"WyJBIGJ1dHRvbiIsICJidXR0b24iLCAiYnV0dG9ucyJd"],
 ["c","When did Christmas Day become a public holiday in Scotland?",null,["1758","1858","1958","1998"],"WyIxOTU4Il0="],
 ["t","Who plays Scrooge in The Muppet Christmas Carol?",null,0,"WyJNaWNoYWVsIENhaW5lIiwgIkNhaW5lIl0="],
 ["n","In what year was the first commercial Christmas card made in London? Closest wins",null,0,"WyIxODQzIl0="]]],
