@@ -49,7 +49,10 @@ const pic=r=>`<svg class="pic" viewBox="0 0 88 88" aria-hidden="true">${PIC[r]}<
 /* ---------- Big screen ---------- */
 let shown='',tick;
 function goto(g){clearInterval(tick);return write('g',{...g,n:Math.max(Date.now(),(G().n||0)+1)})}
-const answered=i=>{const a=(D.a||{})[K(i)]||{};return players().filter(([id])=>a[id]!=null&&a[id]!=='').length};
+const sentIn=(i,id)=>{const v=((D.a||{})[K(i)]||{})[id];return v!=null&&v!==''},answered=i=>players().filter(([id])=>sentIn(i,id)).length;
+// How long the question on screen runs for: g.s is set when the host adds time
+const timed=()=>G().s||QS[G().i]?.limit||0,left=n=>Math.max(0,Math.min(n,Math.ceil(((G().n||0)+n*1000-Date.now())/1000)));
+function moreTime(){const g=G(),was=g.ph==='count'?left(10):g.ph==='q'?left(timed()):0;return goto({...g,ph:'q',s:was+30})}
 // Answers come after rounds 2, 4 and 5. Rounds 1 and 3 just lead into the next round.
 const hold=r=>r===0||r===2,first=i=>i<40?i-i%20:40,final=i=>i<40?first(i)+19:49;
 // Ending a round early: D.cut remembers the last question asked, and the ones after it are left out of the answers
@@ -74,7 +77,7 @@ if(g.ph==='mark'){const f=first(i),j=skipped(f)?after(f):f;return j>final(i)||j>
 if(g.ph==='ans'){if(tb(i))return goto({i,ph:'end'});const j=after(i);return j<=final(i)?show(j):scores(i)}
 if(g.ph==='end'){const l=leaders(),n=nextTie();if(l.length>1&&n)return ask(n,Object.fromEntries(l.map(x=>[x.id,1])))}}
 function back(){const g=G(),i=g.i,q=QS[i];
-if(g.ph==='count'||g.ph==='lock')return goto({...g,ph:'q'});
+if(g.ph==='count'||g.ph==='lock')return goto({...g,ph:'q',s:0});
 if(g.ph==='q'&&clip(q))return ask(i);
 if(g.ph==='q'||g.ph==='clip')return tb(i)?goto({i:N-1,ph:'end'}):q.k?ask(i-1):i?goto({i:i-1,ph:hold(q.r-1)?'break':'board'}):goto({i:-1,ph:'lobby'});
 if(g.ph==='break'||g.ph==='mark'){let j=i;while(q.k-(i-j)>0&&skipped(j))j--;return ask(j)}
@@ -93,14 +96,14 @@ const rankHTML=()=>{const t=table(),one=t.length<6,rows=one?t.length:Math.ceil(t
 function renderTV(){const g=G(),q=QS[g.i],id=g.i+(g.ph==='count'||g.ph==='lock'?'q':g.ph);app.className='tv';
 if(shown!==id){shown=id;let h='';
 if(g.ph==='lobby')h=`<h1>The Gilchrist &amp; Lewis Christmas Quiz</h1><div class="two"><div><div id="qr"></div></div><div><p class="sm">Point your phone's camera at the code to join</p><h2 id="cnt" style="margin-top:2vh"></h2><div class="chips" id="who"></div></div></div>`;
-if(g.ph==='q'||g.ph==='count'||g.ph==='lock')h=`<header>${rd(q)}<span>Question ${q.k+1}${tb(g.i)?'':' of 10'}</span></header><section><p class="q">${esc(q.text)}</p>${q.limit?'<p class="big" id="left" style="font-size:15vh"></p>':''}${mediaHTML(q)}${q.opts?`<div class="opts">${q.opts.map(o=>`<div>${esc(o)}</div>`).join('')}</div>`:''}</section>`;
+if(g.ph==='q'||g.ph==='count'||g.ph==='lock')h=`<header>${rd(q)}<span>Question ${q.k+1}${tb(g.i)?'':' of 10'}</span></header><section><p class="q">${esc(q.text)}</p>${q.limit?'<p class="big" id="left" style="font-size:15vh"></p>':''}${mediaHTML(q)}${q.opts?`<div class="opts">${q.opts.map(o=>`<div>${esc(o)}</div>`).join('')}</div>`:''}</section>${TEST?'':'<div class="sent" id="sent"></div>'}`;
 if(g.ph==='clip')h=`<header>${rd(q)}<span>Watch closely</span></header><section class="clip">${clipHTML(q)}</section>`;
 if(g.ph==='break')h=`<section><h1>${pic(q.r+1)} That's round ${q.r+1} done</h1><p class="q">Answers come after round ${q.r+2}. Next up: ${esc(QS[g.i+1].round)}</p></section>`;
 if(g.ph==='mark')h=`<section><h1>Time for the answers</h1><p class="q">${q.r===4?'Round 5':'Rounds '+q.r+' and '+(q.r+1)}, then the scores.</p></section>`;
 if(g.ph==='ans')h=`<header>${rd(q)}<span>Question ${q.k+1}${tb(g.i)?'':' of 10'}</span></header><section><p class="sm">${esc(q.text)}</p><div class="row"><div><p class="ans">${esc(q.ans[0])}</p>${q.note?`<p class="sm" style="margin-bottom:2vh">${esc(q.note)}</p>`:''}</div>${q.media&&q.media[0]==='a'?mediaHTML(q):''}</div><div class="marks ${players().length>8?'many':''}" id="marks"></div></section>`;
 if(g.ph==='board')h=`<header><span>After round ${q.r+1} of 5</span><span>Next: ${esc(QS[g.i+1].round)}</span></header><section><h1>Scores so far</h1><div id="rk"></div></section>`;
 if(g.ph==='end'){const w=leaders();h=`<section><h1>${!w.length?'All done':w.length===1?esc(w[0].n)+' wins!':w.length===2?esc(w[0].n)+' and '+esc(w[1].n)+' tie!':'A '+w.length+'-way tie!'}</h1><div id="rk"></div></section>`}
-app.innerHTML=h+`<footer><div style="display:flex;gap:10px"><button class="sub" data-a="${g.ph==='lobby'||g.ph==='end'?'new':'back'}">${g.ph==='lobby'||g.ph==='end'?'New game':g.ph==='q'&&clip(q)?'Play clip again':'Back'}</button>${g.ph==='lobby'?'<button class="sub" data-a="beep">Test sound</button>':''}${!tb(g.i)&&['q','clip','count','lock','ans'].includes(g.ph)?`<button class="sub" data-a="endr">${g.ph==='ans'?'Skip to scores':'End round'}</button>`:''}</div><span id="info"></span><button class="go" data-a="step" id="step"></button></footer>`;
+app.innerHTML=h+`<footer><div style="display:flex;gap:10px"><button class="sub" data-a="${g.ph==='lobby'||g.ph==='end'?'new':'back'}">${g.ph==='lobby'||g.ph==='end'?'New game':g.ph==='q'&&clip(q)?'Play clip again':'Back'}</button>${g.ph==='lobby'?'<button class="sub" data-a="beep">Test sound</button>':''}${!tb(g.i)&&['q','clip','count','lock','ans'].includes(g.ph)?`<button class="sub" data-a="endr">${g.ph==='ans'?'Skip to scores':'End round'}</button>`:''}<button class="sub" data-a="more" id="more" hidden>Add 30 seconds</button></div><span id="info"></span><button class="go" data-a="step" id="step"></button></footer>`;
 if(g.ph==='clip')watchClip(g.i);
 if(g.ph==='lobby'){const u=location.href.split('#')[0],c=qrcode(0,'M');c.addData(u);c.make();$('qr').innerHTML=c.createSvgTag({cellSize:8,margin:24,scalable:true})}
 const au=$('au');if(au){const cut=q.media[2];au.ontimeupdate=()=>{const b=$('bar');if(b)b.style.width=Math.min(100,100*au.currentTime/(cut||au.duration||30))+'%';if(cut&&au.currentTime>=cut&&!au.paused){au.pause();au.currentTime=0}};au.onplay=au.onpause=()=>{const b=document.querySelector('[data-a=play]');if(b)b.textContent=au.paused?'Play':'Pause'};au.onerror=()=>{$('info').textContent='This song would not load. Use Back or carry on.'};song(q.media[1]).then(u=>{if(!au.isConnected)return;au.src=u;if(g.ph==='q'||au.dataset.want)au.play().catch(()=>{})})}}
@@ -109,12 +112,13 @@ const onward=tb(g.i)?'Show the answer':q&&q.k<9?'Next question':'Finish round';
 if(g.ph==='lobby'){$('cnt').textContent=n?n+(n===1?' player is in':' players are in'):'Waiting for players';$('who').innerHTML=P().map(([id,p])=>`<button data-x="${esc(id)}" title="Remove">${esc(p.n)}</button>`).join('');s.textContent='Start the quiz';s.disabled=!n;info.textContent=ready<SONGS.length?'Loading songs: '+ready+' of '+SONGS.length:'Songs ready'}
 if(g.ph==='q'){const c=answered(g.i);info.textContent=c+' of '+n+' answered';s.textContent=n&&c>=n?onward:'10 seconds left';
 // A timed question runs its own clock, then goes into the usual last 10 seconds
-if(q.limit){const end=(g.n||0)+q.limit*1000,f=()=>{const l=Math.max(0,Math.min(q.limit,Math.ceil((end-Date.now())/1000)));$('left').textContent=l||'Time is up';if(TEST){if(!l)clearInterval(tick)}else if(l<=10){clearInterval(tick);goto({...g,ph:'count'});render()}};tick=setInterval(f,250);f()}}
+if(timed()){const f=()=>{const l=left(timed());if($('left'))$('left').textContent=l||'Time is up';if(!TEST)info.textContent=l+' seconds, '+c+' of '+n+' answered';if(TEST){if(!l)clearInterval(tick)}else if(l<=10){clearInterval(tick);goto({...g,ph:'count'});render()}};tick=setInterval(f,250);f()}}
 if(g.ph==='clip')s.textContent='Show the question';if(g.ph==='break')s.textContent='Start round '+(q.r+2);if(g.ph==='mark')s.textContent='Show the answers'
-if(g.ph==='count'){s.textContent='Stop now';const end=(g.n||0)+10000,f=()=>{const l=Math.max(0,Math.min(10,Math.ceil((end-Date.now())/1000)));info.textContent=l?l+' seconds':'Time is up';if($('left'))$('left').textContent=l||'Time is up';if(!l){clearInterval(tick);goto({...g,ph:'lock'})}};tick=setInterval(f,250);f()}
+if(g.ph==='count'){s.textContent='Stop now';const f=()=>{const l=left(10);info.textContent=(l?l+' seconds, ':'Time is up, ')+answered(g.i)+' of '+n+' answered';if($('left'))$('left').textContent=l||'Time is up';if(!l){clearInterval(tick);goto({...g,ph:'lock'})}};tick=setInterval(f,250);f()}
 if(g.ph==='lock'){if($('left'))$('left').textContent='Time is up';info.textContent='Pens down. '+answered(g.i)+' of '+n+' answered';s.textContent=onward}
 if(g.ph==='ans'){info.textContent='Tap a name to change a mark';const a=(D.a||{})[K(g.i)]||{},m=(D.m||{})[K(g.i)]||{};$('marks').innerHTML=players().map(([id,p])=>`<button data-m="${esc(id)}" class="${m[id]?'y':''}" aria-pressed="${!!m[id]}"><span>${esc(p.n)}<small>${esc(a[id]||'No answer')}</small></span><span>${m[id]?'+1':'0'}</span></button>`).join('');s.textContent=tb(g.i)||final(g.i)===N-1&&after(g.i)>=N?'Final scores':after(g.i)<=final(g.i)?'Next answer':'Scores'}
 if(g.ph==='board'||g.ph==='end'){$('rk').innerHTML=rankHTML();s.textContent='Start round '+(q.r+2);if(g.ph==='end'){s.textContent='Tiebreaker';s.hidden=!(leaders().length>1&&nextTie())}}
+if($('sent')){$('sent').classList.toggle('many',n>8);$('sent').innerHTML=players().map(([id,p])=>{const y=sentIn(g.i,id);return `<span class="${y?'y':''}">${y?'✓ ':''}${esc(p.n)}</span>`}).join('');$('more').hidden=answered(g.i)>=n||g.ph==='q'&&!timed()}
 if(TEST){document.querySelector('footer div').innerHTML=(clip(q)&&g.ph==='q'?'<button class="sub" data-a="back">Play clip again</button>':'')+'<button class="sub" data-a="list">All questions</button>';info.textContent='Test only';s.textContent=g.ph==='clip'?'Show the question':g.ph==='q'?'Show the answer':'Next question';s.hidden=false}
 if(!live)info.textContent='Reconnecting'}
 
@@ -159,6 +163,7 @@ if(d.a==='step')step(),render();
 if(d.a==='endr'){if(!d.sure){d.sure=1;const t=b.textContent;b.textContent='Tap again to confirm';setTimeout(()=>{delete d.sure;if(b.isConnected)b.textContent=t},4000);return}endRound();render()}
 if(d.a==='list'){location.hash='test';return}
 if(d.a==='back')back(),render();
+if(d.a==='more')moreTime(),render();
 if(d.a==='beep'){const c=new AudioContext();[523,659,784].forEach((f,i)=>{const o=c.createOscillator(),v=c.createGain();o.frequency.value=f;v.gain.value=.25;o.connect(v).connect(c.destination);o.start(c.currentTime+i*.25);o.stop(c.currentTime+i*.25+.22)})}
 if(d.a==='play'&&!au.src){au.dataset.want=1;$('info').textContent='Loading the song'}
 else if(d.a==='play')au.paused?au.play().catch(()=>{$('info').textContent='This song would not play.'}):au.pause();
