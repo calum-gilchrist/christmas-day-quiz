@@ -36,7 +36,9 @@ const okay=(v,ans)=>{const a=norm(v);if(!a)return false;return ans.some(x=>{cons
 const num=v=>{const m=String(v).replace(/[, ]/g,'').match(/-?\d+(\.\d+)?/);return m?+m[0]:null};
 // Two-part answers: both parts score 1, either part on its own scores a half
 const parts=(v,ans)=>ans[0].split(' and ').filter(p=>norm(v).split(' ').some(w=>w!=='beer'&&okay(w,[p]))).length;
-function mark(i){const q=QS[i],a=Object.fromEntries(Object.entries((D.a||{})[K(i)]||{}).filter(([id])=>inTie(id))),out={};if(q.type==='n'){const d=Object.entries(a).map(([id,v])=>[id,num(v)]).filter(x=>x[1]!==null).map(([id,v])=>[id,Math.abs(v-q.ans[0])]),best=Math.min(...d.map(x=>x[1]));d.forEach(([id,x])=>{if(x===best)out[id]=1})}
+// Closest answers: 2 points, then 1, then a half. Equal guesses share the same place. Tiebreakers only reward the closest.
+const NEAR=[2,1,.5],near=i=>QS[i].type==='n'&&!tb(i),RULE='2 points for the closest, 1 for the next, ½ for the third';
+function mark(i){const q=QS[i],a=Object.fromEntries(Object.entries((D.a||{})[K(i)]||{}).filter(([id])=>inTie(id))),out={};if(q.type==='n'){const d=Object.entries(a).map(([id,v])=>[id,num(v)]).filter(x=>x[1]!==null).map(([id,v])=>[id,Math.abs(v-q.ans[0])]),rank=[...new Set(d.map(x=>x[1]))].sort((a,b)=>a-b);d.forEach(([id,x])=>{const p=(tb(i)?[1]:NEAR)[rank.indexOf(x)];if(p)out[id]=p})}
 else for(const id in a)if(q.type==='c'?a[id]===q.ans[0]:q.half?!parts(a[id],q.ans)&&okay(a[id],q.ans):okay(a[id],q.ans))out[id]=1;else if(q.half){const n=parts(a[id],q.ans);if(n)out[id]=n>1?1:.5}return out}
 
 // Little picture for each round
@@ -110,7 +112,7 @@ const rankHTML=()=>{const t=table(),one=t.length<6,rows=one?t.length:Math.ceil(t
 function renderTV(){const g=G(),q=QS[g.i],id=g.i+(g.ph==='count'||g.ph==='lock'?'q':g.ph);app.className='tv';
 if(shown!==id){shown=id;let h='';
 if(g.ph==='lobby')h=`<h1>The Gilchrist - Lewis Christmas Quiz</h1><div class="two"><div><div id="qr"></div></div><div><p class="sm">Point your phone's camera at the code to join</p><h2 id="cnt" style="margin-top:2vh"></h2><div class="chips" id="who"></div></div></div>`;
-if(g.ph==='q'||g.ph==='count'||g.ph==='lock')h=`<header>${rd(q)}<span>Question ${q.k+1}${tb(g.i)?'':' of 10'}</span></header><section><p class="q">${esc(q.text)}</p>${q.limit?'<p class="big" id="left" style="font-size:15vh"></p>':''}${mediaHTML(q)}${q.opts?`<div class="opts">${q.opts.map(o=>`<div>${esc(o)}</div>`).join('')}</div>`:''}</section>${TEST?'':'<div class="sent" id="sent"></div>'}`;
+if(g.ph==='q'||g.ph==='count'||g.ph==='lock')h=`<header>${rd(q)}<span>Question ${q.k+1}${tb(g.i)?'':' of 10'}</span></header><section><p class="q">${esc(q.text)}</p>${near(g.i)?`<p class="sm">${RULE}</p>`:''}${q.limit?'<p class="big" id="left" style="font-size:15vh"></p>':''}${mediaHTML(q)}${q.opts?`<div class="opts">${q.opts.map(o=>`<div>${esc(o)}</div>`).join('')}</div>`:''}</section>${TEST?'':'<div class="sent" id="sent"></div>'}`;
 if(g.ph==='clip')h=`<header>${rd(q)}<span>Watch closely</span></header><section class="clip">${clipHTML(q)}</section>`;
 if(g.ph==='break')h=`<section><h1>${pic(q.r+1)} That's round ${q.r+1} done</h1><p class="q">Answers come after round ${q.r+2}. Next up: ${esc(QS[g.i+1].round)}</p></section>`;
 if(g.ph==='mark')h=`<section><h1>Time for the answers</h1><p class="q">${q.r===4?'Round 5':'Rounds '+q.r+' and '+(q.r+1)}, then the scores.</p></section>`;
@@ -153,7 +155,7 @@ const out=tb(g.i)&&!inTie(me.id),open=!out&&(g.ph==='q'||g.ph==='count'||g.ph===
 if(view!==id){view=id;clearInterval(cd);cd=0;let h='';
 if(!inn)h=`<h1>The Gilchrist - Lewis Christmas Quiz</h1><p>Watch the big screen for the questions and answer on here.</p><label for="name">Your name or team</label><input id="name" maxlength="20" autocomplete="off" value="${esc(me.n)}"><label for="guess">Which song will be Christmas number one? (optional)</label><input id="guess" maxlength="50" autocomplete="off" value="${esc(me.g)}"><button class="go" data-a="join">Join in</button>`;
 else if(g.ph==='lobby')h=`<h1>You're in, ${esc(me.n)}</h1><p>Watch the big screen. The first question will appear here when the quiz starts.</p>`;
-else if(open){sent=((D.a||{})[K(g.i)]||{})[me.id]||'';draft=sent;h=`<p class="rd">${pic(q.r)}${esc(q.round)}, question ${q.k+1}</p><p class="q">${esc(q.text)}</p>${q.limit?`<p>You have ${q.limit} seconds. The clock is on the big screen.</p>`:''}`+(q.opts?q.opts.map(o=>`<button data-o="${esc(o)}">${esc(o)}</button>`).join(''):`<label for="in">Your answer</label><input id="in" maxlength="80" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send" ${q.type==='n'?'inputmode="numeric"':''} value="${esc(sent)}"><button class="go" data-a="send">Send answer</button>`)+`<p class="note" id="note" role="status"></p><p class="big" id="cd"></p>`}
+else if(open){sent=((D.a||{})[K(g.i)]||{})[me.id]||'';draft=sent;h=`<p class="rd">${pic(q.r)}${esc(q.round)}, question ${q.k+1}</p><p class="q">${esc(q.text)}</p>${near(g.i)?`<p>${RULE}</p>`:''}${q.limit?`<p>You have ${q.limit} seconds. The clock is on the big screen.</p>`:''}`+(q.opts?q.opts.map(o=>`<button data-o="${esc(o)}">${esc(o)}</button>`).join(''):`<label for="in">Your answer</label><input id="in" maxlength="80" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send" ${q.type==='n'?'inputmode="numeric"':''} value="${esc(sent)}"><button class="go" data-a="send">Send answer</button>`)+`<p class="note" id="note" role="status"></p><p class="big" id="cd"></p>`}
 else if(out&&g.ph!=='end')h=`<h1>Tiebreaker</h1><p>Watch the big screen: ${esc(players().map(([,p])=>p.n).join(' against '))}.</p>`;
 else if(g.ph==='clip')h=`<h1>Eyes on the big screen!</h1><p class="q">The question comes after the clip.</p>`;
 else if(g.ph==='break'||g.ph==='mark')h=`<h1>Round ${q.r+1} done</h1><p>${g.ph==='mark'?'Watch the big screen for the answers.':'Next round coming up. Answers come after round '+(q.r+2)+'.'}</p>`;
@@ -166,7 +168,7 @@ if(g.ph==='q'&&cd){clearInterval(cd);cd=0;$('cd').textContent=''}
 if(g.ph==='lock'){$('cd').textContent='';last()}}
 if(inn&&!open&&g.ph!=='lobby'){const t=table(),x=t.find(y=>y.id===me.id),line=`${pts(x.t)} ${x.t&&x.t<=1?'point':'points'}. You are ${t.filter(y=>y.pos===x.pos).length>1?'joint ':''}number ${x.pos} of ${t.length}.`;
 if($('tot'))$('tot').textContent=line;if($('tot2'))$('tot2').textContent=pts(x.t);
-if($('res')){const m=((D.m||{})[K(g.i)]||{})[me.id],a=((D.a||{})[K(g.i)]||{})[me.id];$('res').textContent=m===.5?'Half a point!':m?'Correct!':'Not this time';$('mine').textContent=a?'You said: '+a:'You did not answer.'}}}
+if($('res')){const m=((D.m||{})[K(g.i)]||{})[me.id],a=((D.a||{})[K(g.i)]||{})[me.id];$('res').textContent=near(g.i)&&m?(m>1?'Closest! 2 points':m===1?'Second closest! 1 point':'Third closest! Half a point'):m===.5?'Half a point!':m?'Correct!':'Not this time';$('mine').textContent=a?'You said: '+a:'You did not answer.'}}}
 // When time runs out, whatever is typed is sent even if they forgot to press the button
 function last(){const v=$('in')?.value.trim();if(v&&v!==sent)submit(v)}
 const render=()=>TV?renderTV():renderPhone();
@@ -185,7 +187,7 @@ else if(d.a==='play')au.paused?au.play().catch(()=>{$('info').textContent='This 
 if(d.a==='again'&&au.src){au.currentTime=0;au.play().catch(()=>{})}
 if(d.a==='new'){if(!sure){sure=1;b.textContent='Tap again: clears everyone';setTimeout(()=>{sure=0;if(b.isConnected)b.textContent='New game'},4000);return}sure=0;shown='';write('',{g:{i:-1,ph:'lobby',n:Date.now()}});render()}
 if(d.x){if(d.sure){write('p/'+d.x,null);render()}else{b.dataset.sure=1;b.textContent='Tap again to remove'}}
-if(d.m){const p='m/'+K(G().i)+'/'+d.m,on=((D.m||{})[K(G().i)]||{})[d.m];write(p,QS[G().i].half?(on===.5?1:on?0:.5):on?0:1);render()}
+if(d.m){const p='m/'+K(G().i)+'/'+d.m,on=((D.m||{})[K(G().i)]||{})[d.m];write(p,near(G().i)?(on===.5?1:on===1?2:on?0:.5):QS[G().i].half?(on===.5?1:on?0:.5):on?0:1);render()}
 if(d.a==='join'){const n=$('name').value.trim();if(!n)return $('name').focus();me.n=n;me.g=$('guess').value.trim();keep();awake();write('p/'+me.id,{n:me.n,g:me.g});render()}
 if(d.a==='send'){submit($('in').value);$('in').blur()}
 if(d.o!=null){submit(d.o);render()}});
