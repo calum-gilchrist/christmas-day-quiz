@@ -25,7 +25,7 @@ es.onerror=()=>{live=false;render();if(es.readyState===2)setTimeout(connect,3000
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){connect();awake()}});
 const awake=()=>navigator.wakeLock?.request('screen').catch(()=>{});
 const sum=(id,f)=>Object.entries(D.m||{}).reduce((t,[k,q])=>t+(f(+k.slice(1))&&q&&+q[id]||0),0),pts=x=>x%1?(x>1?Math.floor(x):'')+'½':x;
-const table=()=>{const l=P().map(([id,p])=>({id,n:p.n,g:p.g,t:sum(id,i=>!tb(i)),b:sum(id,tb)})).sort((a,b)=>b.t-a.t||b.b-a.b||a.n.localeCompare(b.n));l.forEach(x=>x.pos=1+l.filter(y=>y.t>x.t||y.t===x.t&&y.b>x.b).length);return l};
+const table=()=>{const l=P().map(([id,p])=>({id,n:p.n,t:sum(id,i=>!tb(i)),b:sum(id,tb)})).sort((a,b)=>b.t-a.t||b.b-a.b||a.n.localeCompare(b.n));l.forEach(x=>x.pos=1+l.filter(y=>y.t>x.t||y.t===x.t&&y.b>x.b).length);return l};
 const inTie=id=>!tb(G().i)||!!(G().e||{})[id],players=()=>P().filter(([id])=>inTie(id));
 const leaders=()=>table().filter(x=>x.pos===1&&x.t);
 
@@ -72,7 +72,12 @@ const clip=q=>q.media&&q.media[0]==='v';
 const ask=(i,e)=>{if((D.cut||{})['r'+QS[i].r]!=null)write('cut/r'+QS[i].r,null);if((D.m||{})[K(i)])write('m/'+K(i),null);return goto({i,ph:clip(QS[i])?'clip':'q',...(e?{e}:{})})};
 const show=i=>{const e=G().e;if(!(D.m||{})[K(i)])write('m/'+K(i),{_:0,...mark(i)});return goto({i,ph:'ans',...(tb(i)&&e?{e}:{})})};
 const nextTie=()=>{for(let i=N;i<QS.length;i++)if(!(D.m||{})[K(i)])return i;return 0};
+// After the final scores: read out what people wrote when they joined, then show who it was
+const secrets=()=>P().filter(([,p])=>typeof p.s==='string'&&p.s.trim()).sort((a,b)=>a[0]<b[0]?-1:1),who=(w,r)=>goto({i:G().i,ph:'who',w,r}),finish=()=>goto({i:G().i,ph:'end',x:1});
+const moreTies=()=>leaders().length>1&&!!nextTie();
 function step(){const g=G(),i=g.i,q=QS[i];
+if(g.ph==='who')return !g.r?who(g.w,1):g.w+1<secrets().length?who(g.w+1,0):finish();
+if(g.ph==='end'&&!moreTies())return secrets().length?who(0,0):undefined;
 if(TEST){if(g.ph==='clip')return goto({i,ph:'q'});if(g.ph==='q')return show(i);const n=(i+1)%QS.length;history.replaceState(null,'','#'+slug(QS[n]));return ask(n)}
 if(g.ph==='lobby')return ask(0);
 if(g.ph==='clip')return goto({i,ph:'q'});
@@ -84,6 +89,7 @@ if(g.ph==='mark'){const f=first(i),j=skipped(f)?after(f):f;return j>final(i)||j>
 if(g.ph==='ans'){if(tb(i))return goto({i,ph:'end'});const j=after(i);return j<=final(i)?show(j):scores(i)}
 if(g.ph==='end'){const l=leaders(),n=nextTie();if(l.length>1&&n)return ask(n,Object.fromEntries(l.map(x=>[x.id,1])))}}
 function back(){const g=G(),i=g.i,q=QS[i];
+if(g.ph==='who')return g.r?who(g.w,0):g.w?who(g.w-1,1):finish();
 if(g.ph==='count'||g.ph==='lock')return goto({...g,ph:'q',s:0});
 if(g.ph==='q'&&clip(q))return ask(i);
 if(g.ph==='q'||g.ph==='clip')return tb(i)?goto({i:N-1,ph:'end'}):q.k?ask(i-1):i?goto({i:i-1,ph:hold(q.r-1)?'break':'board'}):goto({i:-1,ph:'lobby'});
@@ -110,7 +116,7 @@ let said=-1;const countSound=l=>{if(l===said)return;said=l;if(l>0&&l<=5)play('ti
 function confetti(){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;document.getElementById('conf')?.remove();const c=document.createElement('canvas'),x=c.getContext('2d'),W=c.width=innerWidth,H=c.height=innerHeight;c.id='conf';c.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5';document.body.append(c);
 const col=['#ffd23f','#fff','#3ecf8e','#ff7b8a','#7cc7ff'],l=[];for(let i=0;i<260;i++){const side=i%2,late=i>=160;l.push({x:late?Math.random()*W:side?W:0,y:late?-20-Math.random()*H*.9:H*.8,vx:late?0:(side?-1:1)*W*(.15+Math.random()*.55),vy:late?H*.1:-H*(.7+Math.random()*.75),s:W*(.006+Math.random()*.007),a:Math.random()*6,w:(Math.random()-.5)*9,c:col[i%5]})}
 const t0=performance.now();let last=t0;const f=t=>{const d=Math.min(.05,(t-last)/1000);last=t;if(!c.isConnected||G().ph!=='end'||t-t0>9000)return c.remove();x.clearRect(0,0,W,H);x.globalAlpha=Math.min(1,(9000-(t-t0))/1200);for(const p of l){p.vy+=H*.75*d;p.vy=Math.min(p.vy,H*.3);p.vx*=1-.9*d;p.x+=p.vx*d+Math.sin(p.a)*W*.02*d;p.y+=p.vy*d;p.a+=p.w*d;x.save();x.translate(p.x,p.y);x.rotate(p.a);x.scale(1,Math.cos(p.a*1.7));x.fillStyle=p.c;x.fillRect(-p.s,-p.s*.6,p.s*2,p.s*1.2);x.restore()}requestAnimationFrame(f)};requestAnimationFrame(f)}
-function celebrate(){if(leaders().length!==1)return;bg.duck=Date.now()+5000;play('fanfare');confetti()}
+function celebrate(){if(leaders().length!==1||G().x)return;bg.duck=Date.now()+5000;play('fanfare');confetti()}
 // Background music: soft instrumentals that fade out for anything with its own song or clip
 const bg={on:true,m:0,list:[],now:[],busy:false};try{bg.on=localStorage.getItem('xqm')!=='0'}catch{}
 const hush=()=>{const g=G(),q=QS[g.i];return !bg.on||Date.now()<(bg.duck||0)||!!q?.media&&['clip','q','count','lock','ans'].includes(g.ph)};
@@ -122,14 +128,15 @@ for(const a of bg.now){const left=(a.duration||30)-a.currentTime;a.volume=Math.m
 if(want&&!bg.busy&&!bg.now.some(a=>(a.duration||30)-a.currentTime>2.5))nextCarol()}
 const bgLabel=()=>bg.on?'♪ On':'♪ Off',bgBtn=()=>`<button class="sub" data-a="bg" title="Background music" style="min-width:0;white-space:nowrap">${bgLabel()}</button>`;
 const mediaHTML=q=>!q.media?'':q.media[0]==='v'?'':`<div class="aud"><button class="go" data-a="play">Play</button><div class="t"><i id="bar"></i></div><button class="sub" data-a="again">Start again</button><audio id="au" preload="auto"></audio></div>`;
-const rankHTML=()=>{const t=table(),one=t.length<6,rows=one?t.length:Math.ceil(t.length/2);return `<div class="rank ${one?'one':''}">${t.map(x=>`<div class="line" style="font-size:min(clamp(26px,2.9vw,58px),${(47/rows/1.75).toFixed(2)}vh)"><span>${x.pos}. ${esc(x.n)}</span>${G().ph==='end'&&x.g?`<small>No. 1 guess: ${esc(x.g)}</small>`:''}<b>${pts(x.t)}${x.b?' + '+x.b:''}</b></div>`).join('')}</div>`};
-function renderTV(){const g=G(),q=QS[g.i],id=g.i+(g.ph==='count'||g.ph==='lock'?'q':g.ph);app.className='tv';
+const rankHTML=()=>{const t=table(),one=t.length<6,rows=one?t.length:Math.ceil(t.length/2);return `<div class="rank ${one?'one':''}">${t.map(x=>`<div class="line" style="font-size:min(clamp(26px,2.9vw,58px),${(47/rows/1.75).toFixed(2)}vh)"><span>${x.pos}. ${esc(x.n)}</span><b>${pts(x.t)}${x.b?' + '+x.b:''}</b></div>`).join('')}</div>`};
+function renderTV(){const g=G(),q=QS[g.i],id=(g.ph==='who'?'w'+g.w+'-'+(g.r||0):'')+g.i+(g.ph==='count'||g.ph==='lock'?'q':g.ph);app.className='tv';
 if(shown!==id){shown=id;let h='';
 if(g.ph==='lobby')h=`<h1>The Gilchrist - Lewis Christmas Quiz</h1><div class="two"><div><div id="qr"></div></div><div><p class="sm">Point your phone's camera at the code to join</p><h2 id="cnt" style="margin-top:2vh"></h2><div class="chips" id="who"></div></div></div>`;
 if(g.ph==='q'||g.ph==='count'||g.ph==='lock')h=`<header>${rd(q)}<span>Question ${q.k+1}${tb(g.i)?'':' of 10'}</span></header><section>${qText(q)}${near(g.i)?`<p class="sm">${RULE}</p>`:''}${q.limit?'<p class="big" id="left" style="font-size:10vh;margin:.5vh 0"></p>':''}${mediaHTML(q)}${q.opts?`<div class="opts">${q.opts.map(o=>`<div>${esc(o)}</div>`).join('')}</div>`:''}</section>${TEST?'':'<div class="sent" id="sent"></div>'}`;
 if(g.ph==='clip')h=`<header>${rd(q)}<span>Watch closely</span></header><section class="clip">${clipHTML(q)}</section>`;
 if(g.ph==='break')h=`<section><h1>${pic(q.r+1)} That's round ${q.r+1} done</h1><p class="q">Answers come after round ${q.r+2}. Next up: ${esc(QS[g.i+1].round)}</p></section>`;
 if(g.ph==='mark')h=`<section><h1>Time for the answers</h1><p class="q">${q.r===4?'Round 5':'Rounds '+q.r+' and '+(q.r+1)}, then the scores.</p></section>`;
+if(g.ph==='who'){const [,p]=secrets()[g.w]||[,{n:'',s:''}];h=`<header><h2>Who wrote this?</h2><span>${g.w+1} of ${secrets().length}</span></header><section><p class="q" ${p.s.length>60?'style="font-size:clamp(30px,4vw,80px)"':''}>${esc(p.s)}</p><p class="ans">${g.r?esc(p.n):'&nbsp;'}</p></section>`}
 if(g.ph==='ans')h=`<header>${rd(q)}<span>Question ${q.k+1}${tb(g.i)?'':' of 10'}</span></header><section><div>${qText(q,"sm")}</div><div class="row"><div><p class="ans">${esc(q.ans[0])}</p>${q.note?`<p class="sm" style="margin-bottom:2vh">${esc(q.note)}</p>`:''}</div>${q.media&&q.media[0]==='a'?mediaHTML(q):''}</div><div class="marks ${players().length>8?'many':''}" id="marks"></div></section>`;
 if(g.ph==='board')h=`<header><span>After round ${q.r+1} of 5</span><span>Next: ${esc(QS[g.i+1].round)}</span></header><section><h1>Scores so far</h1><div id="rk"></div></section>`;
 if(g.ph==='end'){const w=leaders();h=`<section><h1>${!w.length?'All done':w.length===1?esc(w[0].n)+' wins!':w.length===2?esc(w[0].n)+' and '+esc(w[1].n)+' tie!':'A '+w.length+'-way tie!'}</h1><div id="rk"></div></section>`}
@@ -147,17 +154,18 @@ if(g.ph==='clip')s.textContent='Show the question';if(g.ph==='break')s.textConte
 if(g.ph==='count'){s.textContent='Stop now';const f=()=>{const l=left(10);countSound(l);info.textContent=(l?l+' seconds, ':'Time is up, ')+answered(g.i)+' of '+n+' answered';if($('left'))$('left').textContent=l||'Time is up';if(!l){clearInterval(tick);play('chime');goto({...g,ph:'lock'})}};tick=setInterval(f,250);f()}
 if(g.ph==='lock'){if($('left'))$('left').textContent='Time is up';info.textContent='Pens down. '+answered(g.i)+' of '+n+' answered';s.textContent=onward}
 if(g.ph==='ans'){info.textContent='Tap a name to change a mark';const a=(D.a||{})[K(g.i)]||{},m=(D.m||{})[K(g.i)]||{};$('marks').innerHTML=players().map(([id,p])=>`<button data-m="${esc(id)}" class="${m[id]?'y':''}" aria-pressed="${!!m[id]}"><span>${esc(p.n)}<small>${esc(a[id]||'No answer')}</small></span><span>${m[id]?'+'+pts(m[id]):'0'}</span></button>`).join('');s.textContent=tb(g.i)||final(g.i)===N-1&&after(g.i)>=N?'Final scores':after(g.i)<=final(g.i)?'Next answer':'Scores'}
-if(g.ph==='board'||g.ph==='end'){$('rk').innerHTML=rankHTML();s.textContent='Start round '+(q.r+2);if(g.ph==='end'){s.textContent='Tiebreaker';s.hidden=!(leaders().length>1&&nextTie())}}
+if(g.ph==='board'||g.ph==='end'){$('rk').innerHTML=rankHTML();s.textContent='Start round '+(q.r+2);if(g.ph==='end'){s.textContent=moreTies()?'Tiebreaker':'Who wrote what?';s.hidden=!moreTies()&&!secrets().length}}
+if(g.ph==='who')s.textContent=!g.r?'Show who':g.w+1<secrets().length?'Next one':'Back to the scores'
 if($('sent')){$('sent').classList.toggle('many',n>8);$('sent').innerHTML=players().map(([id,p])=>{const y=sentIn(g.i,id);return `<span class="${y?'y':''}">${y?'✓ ':''}${esc(p.n)}</span>`}).join('');$('more').hidden=answered(g.i)>=n||g.ph==='q'&&!timed()}
-if(TEST){document.querySelector('footer div').innerHTML=(clip(q)&&g.ph==='q'?'<button class="sub" data-a="back">Play clip again</button>':'')+'<button class="sub" data-a="list">All questions</button>'+bgBtn();info.textContent='Test only';s.textContent=g.ph==='clip'?'Show the question':g.ph==='q'?'Show the answer':'Next question';s.hidden=false}
+if(TEST){document.querySelector('footer div').innerHTML=(clip(q)&&g.ph==='q'?'<button class="sub" data-a="back">Play clip again</button>':'')+'<button class="sub" data-a="list">All questions</button>'+bgBtn();info.textContent='Test only';if(g.ph!=='end'&&g.ph!=='who')s.textContent=g.ph==='clip'?'Show the question':g.ph==='q'?'Show the answer':'Next question';s.hidden=false}
 if(!live)info.textContent='Reconnecting'}
 
 /* ---------- Testing single questions: #test lists them, #test-r4q1 opens one. Nothing is saved. ---------- */
 const slug=q=>'test-r'+(q.r+1)+'q'+(q.k+1);
 function openTest(){const i=QS.findIndex(q=>'#'+slug(q)===location.hash);live=true;shown='';D={p:{t:{n:'Test player'}},g:{i:-1,ph:'lobby',n:1}};
 if(i>=0){ask(i);return renderTV()}
-if(location.hash==='#test-win'){D={p:{a:{n:'Test winner'},b:{n:'Second place'},c:{n:'Third place'}},m:{q0:{a:1,b:1,c:1},q1:{a:1,b:1},q2:{a:1}},g:{i:N-1,ph:'end',n:1}};return renderTV()}
-D.g=null;app.className='tv';app.innerHTML='<h1>Test the questions</h1><p>Pick any question. Nothing here affects the real game or its scores.</p>'+ROUNDS.map(([n],r)=>`<h2 style="margin-top:4vh">${esc(n)}</h2><ol class="tests">${QS.filter(q=>q.r===r).map(q=>`<li><a href="#${slug(q)}">${esc(q.text)}</a>${q.media?q.media[0]==='v'?' (clip)':' (song)':''}</li>`).join('')}</ol>`).join('')+'<p style="margin-top:4vh"><a href="#test-win" style="color:#ffd23f;font-weight:800">Winner screen with confetti and fanfare</a></p><p style="height:22vh"></p>';scrollTo(0,0)}
+if(location.hash==='#test-win'){D={p:{a:{n:'Test winner',s:'The Snowman'},b:{n:'Second place',s:'What do you get if you cross a snowman with a vampire? Frostbite!'},c:{n:'Third place'}},m:{q0:{a:1,b:1,c:1},q1:{a:1,b:1},q2:{a:1}},g:{i:N-1,ph:'end',n:1}};return renderTV()}
+D.g=null;app.className='tv';app.innerHTML='<h1>Test the questions</h1><p>Pick any question. Nothing here affects the real game or its scores.</p>'+ROUNDS.map(([n],r)=>`<h2 style="margin-top:4vh">${esc(n)}</h2><ol class="tests">${QS.filter(q=>q.r===r).map(q=>`<li><a href="#${slug(q)}">${esc(q.text)}</a>${q.media?q.media[0]==='v'?' (clip)':' (song)':''}</li>`).join('')}</ol>`).join('')+'<p style="margin-top:4vh"><a href="#test-win" style="color:#ffd23f;font-weight:800">Winner screen, then who wrote what</a></p><p style="height:22vh"></p>';scrollTo(0,0)}
 
 /* ---------- Phones ---------- */
 let me={id:Math.random().toString(36).slice(2,12),n:'',g:''},view='',draft='',sent='',cd,busy=false;
@@ -168,13 +176,14 @@ function note(){const e=$('note');if(!e)return;const g=G();e.textContent=busy?'S
 function renderPhone(){const g=G(),q=QS[g.i],inn=!!(D.p||{})[me.id];if(!live&&!D.g&&!D.p&&!view){return}
 const out=tb(g.i)&&!inTie(me.id),open=!out&&(g.ph==='q'||g.ph==='count'||g.ph==='lock'),id=!inn?'join':open?g.i+'q':g.i+g.ph;
 if(view!==id){view=id;clearInterval(cd);cd=0;let h='';
-if(!inn)h=`<h1>The Gilchrist - Lewis Christmas Quiz</h1><p>Watch the big screen for the questions and answer on here.</p><label for="name">Your name or team</label><input id="name" maxlength="20" autocomplete="off" value="${esc(me.n)}"><label for="guess">Which song will be Christmas number one? (optional)</label><input id="guess" maxlength="50" autocomplete="off" value="${esc(me.g)}"><button class="go" data-a="join">Join in</button>`;
+if(!inn)h=`<h1>The Gilchrist - Lewis Christmas Quiz</h1><p>Watch the big screen for the questions and answer on here.</p><label for="name">Your name or team</label><input id="name" maxlength="20" autocomplete="off" value="${esc(me.n)}"><label for="secret">Your favourite Christmas film, song or joke (don't tell anyone!)</label><textarea id="secret" maxlength="160" rows="3">${esc(me.s||'')}</textarea><p style="margin:6px 0 0">Optional. At the end, everyone guesses who wrote what.</p><button class="go" data-a="join">Join in</button>`;
 else if(g.ph==='lobby')h=`<h1>You're in, ${esc(me.n)}</h1><p>Watch the big screen. The first question will appear here when the quiz starts.</p>`;
 else if(open){sent=((D.a||{})[K(g.i)]||{})[me.id]||'';draft=sent;h=`<p class="rd">${pic(q.r)}${esc(q.round)}, question ${q.k+1}</p>${qText(q)}${near(g.i)?`<p>${RULE}</p>`:''}${q.limit?`<p>You have ${q.limit} seconds. The clock is on the big screen.</p>`:''}`+(q.opts?q.opts.map(o=>`<button data-o="${esc(o)}">${esc(o)}</button>`).join(''):`<label for="in">Your answer</label><input id="in" maxlength="80" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send" ${q.type==='n'?'inputmode="numeric"':''} value="${esc(sent)}"><button class="go" data-a="send">Send answer</button>`)+`<p class="note" id="note" role="status"></p><p class="big" id="cd"></p>`}
 else if(out&&g.ph!=='end')h=`<h1>Tiebreaker</h1><p>Watch the big screen: ${esc(players().map(([,p])=>p.n).join(' against '))}.</p>`;
 else if(g.ph==='clip')h=`<h1>Eyes on the big screen!</h1><p class="q">The question comes after the clip.</p>`;
 else if(g.ph==='break'||g.ph==='mark')h=`<h1>Round ${q.r+1} done</h1><p>${g.ph==='mark'?'Watch the big screen for the answers.':'Next round coming up. Answers come after round '+(q.r+2)+'.'}</p>`;
 else if(g.ph==='ans')h=`<p>${esc(q.text)}</p><p class="big" id="res" style="font-size:46px"></p><p class="q">Answer: ${esc(q.ans[0])}${q.note?' ('+esc(q.note)+')':''}</p><p id="mine"></p>`;
+else if(g.ph==='who')h=`<h1>Who wrote this?</h1><p class="q">Watch the big screen and shout out your guess. If it's yours, keep a straight face!</p>`;
 else h=`<h1>${g.ph==='end'?'Final scores':'Scores so far'}</h1><p class="big" id="tot2"></p><p id="tot"></p>`;
 app.innerHTML=h;scrollTo(0,0)}
 if(open&&inn){note();document.querySelectorAll('[data-o]').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.o===sent);b.disabled=g.ph==='lock'});const x=$('in');if(x)x.disabled=g.ph==='lock';const b=document.querySelector('[data-a=send]');if(b)b.disabled=g.ph==='lock';
@@ -203,9 +212,9 @@ if(d.a==='again'&&au.src){au.currentTime=0;au.play().catch(()=>{})}
 if(d.a==='new'){if(!sure){sure=1;b.textContent='Tap again: clears everyone';setTimeout(()=>{sure=0;if(b.isConnected)b.textContent='New game'},4000);return}sure=0;shown='';write('',{g:{i:-1,ph:'lobby',n:Date.now()}});render()}
 if(d.x){if(d.sure){write('p/'+d.x,null);render()}else{b.dataset.sure=1;b.textContent='Tap again to remove'}}
 if(d.m){const p='m/'+K(G().i)+'/'+d.m,on=((D.m||{})[K(G().i)]||{})[d.m];write(p,near(G().i)?(on===.5?1:on===1?2:on?0:.5):QS[G().i].half?(on===.5?1:on?0:.5):on?0:1);render()}
-if(d.a==='join'){const n=$('name').value.trim();if(!n)return $('name').focus();me.n=n;me.g=$('guess').value.trim();keep();awake();write('p/'+me.id,{n:me.n,g:me.g});render()}
+if(d.a==='join'){const n=$('name').value.trim();if(!n)return $('name').focus();me.n=n;me.s=$('secret').value.trim().replace(/\s+/g,' ');delete me.g;keep();awake();write('p/'+me.id,{n:me.n,s:me.s});render()}
 if(d.a==='send'){submit($('in').value);$('in').blur()}
 if(d.o!=null){submit(d.o);render()}});
-app.addEventListener('keydown',e=>{if(e.key==='Enter'){if(e.target.id==='in'){submit(e.target.value);e.target.blur()}if(e.target.id==='name'||e.target.id==='guess')document.querySelector('[data-a=join]').click()}});
+app.addEventListener('keydown',e=>{if(e.key==='Enter'){if(e.target.id==='in'){submit(e.target.value);e.target.blur()}if(e.target.id==='name')document.querySelector('[data-a=join]').click()}});
 addEventListener('hashchange',()=>TEST&&location.hash.startsWith('#test')?openTest():location.reload());
 connect();if(TV){document.body.className='host';const t=document.createElement('script');window.onYouTubeIframeAPIReady=()=>{if(G().ph==='clip'&&$('yt'))watchClip(G().i)};t.src='https://www.youtube.com/iframe_api';document.head.append(t);awake();setInterval(playCarols,100);TEST?openTest():(render(),loadSongs().then(async()=>{for(const [u] of CAROLS)await song(u)}))}
