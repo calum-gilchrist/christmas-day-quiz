@@ -77,7 +77,7 @@ if(TEST){if(g.ph==='clip')return goto({i,ph:'q'});if(g.ph==='q')return show(i);c
 if(g.ph==='lobby')return ask(0);
 if(g.ph==='clip')return goto({i,ph:'q'});
 if(g.ph==='q'&&!(players().length&&answered(i)>=players().length))return goto({...g,ph:'count'});
-if(g.ph==='count')return goto({...g,ph:'lock'});
+if(g.ph==='count'){play('chime');return goto({...g,ph:'lock'})}
 if(g.ph==='q'||g.ph==='lock')return tb(i)?show(i):q.k<9?ask(i+1):goto({i,ph:hold(q.r)?'break':'mark'});
 if(g.ph==='break'||g.ph==='board')return ask(i+1);
 if(g.ph==='mark'){const f=first(i),j=skipped(f)?after(f):f;return j>final(i)||j>=N?scores(i):show(j)}
@@ -100,9 +100,20 @@ function watchClip(i){if(!window.YT?.Player)return;new YT.Player('yt',{events:{o
 const songs={},SONGS=QS.filter(q=>q.media&&q.media[0]==='a').map(q=>q.media[1]);let ready=0;
 const song=u=>songs[u]??=(async()=>{for(let n=0;n<8;n++){try{const r=await fetch(u,{cache:n?'reload':'default',signal:AbortSignal.timeout(30000)}),b=await r.blob(),len=+r.headers.get('content-length');if(r.ok&&b.size>1e5&&(!len||b.size===len)){if(SONGS.includes(u))ready++;if(!TEST&&G().ph==='lobby')renderTV();return URL.createObjectURL(new Blob([b],{type:'audio/mp4'}))}}catch{}await new Promise(r=>setTimeout(r,400*(n+1)))}delete songs[u];return u})();
 async function loadSongs(){const l=[...SONGS];await Promise.all([1,2,3].map(async()=>{while(l.length)await song(l.shift())}))}
+// Sounds made by the page itself. notes: [pitch, start, length, loudness, waveform]
+let ac;const SOUND={tick:[[1100,0,.07,.16,'sine']],
+chime:[[784,0,.5,.22,'sine'],[523,.28,.9,.26,'sine'],[1046,.28,.7,.07,'sine']],
+fanfare:[[392,0,.16],[523,.17,.16],[659,.34,.16],[784,.51,.42],[659,.95,.16],[784,1.12,1.7],[523,1.12,1.7],[659,1.12,1.7],[262,1.12,1.7],[1046,1.12,1.7]].map(([f,t,l])=>[f,t,l,.09,'sawtooth'])};
+function play(name,c){try{c=c||(ac??=new AudioContext());if(c.state==='suspended'&&c.resume)c.resume();for(const [f,t,l,v,w] of SOUND[name]){const o=c.createOscillator(),g=c.createGain(),b=c.createBiquadFilter(),s=c.currentTime+.03+t;o.type=w;o.frequency.value=f;b.type='lowpass';b.frequency.value=w==='sawtooth'?2400:9000;g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(v,s+.02);g.gain.setValueAtTime(v,s+l*.6);g.gain.linearRampToValueAtTime(0,s+l);o.connect(b).connect(g).connect(c.destination);o.start(s);o.stop(s+l+.02)}}catch{}}
+// A tick for each of the last five seconds, then a chime
+let said=-1;const countSound=l=>{if(l===said)return;said=l;if(l>0&&l<=5)play('tick')};
+function confetti(){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;document.getElementById('conf')?.remove();const c=document.createElement('canvas'),x=c.getContext('2d'),W=c.width=innerWidth,H=c.height=innerHeight;c.id='conf';c.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5';document.body.append(c);
+const col=['#ffd23f','#fff','#3ecf8e','#ff7b8a','#7cc7ff'],l=[];for(let i=0;i<260;i++){const side=i%2,late=i>=160;l.push({x:late?Math.random()*W:side?W:0,y:late?-20-Math.random()*H*.9:H*.8,vx:late?0:(side?-1:1)*W*(.15+Math.random()*.55),vy:late?H*.1:-H*(.7+Math.random()*.75),s:W*(.006+Math.random()*.007),a:Math.random()*6,w:(Math.random()-.5)*9,c:col[i%5]})}
+const t0=performance.now();let last=t0;const f=t=>{const d=Math.min(.05,(t-last)/1000);last=t;if(!c.isConnected||G().ph!=='end'||t-t0>9000)return c.remove();x.clearRect(0,0,W,H);x.globalAlpha=Math.min(1,(9000-(t-t0))/1200);for(const p of l){p.vy+=H*.75*d;p.vy=Math.min(p.vy,H*.3);p.vx*=1-.9*d;p.x+=p.vx*d+Math.sin(p.a)*W*.02*d;p.y+=p.vy*d;p.a+=p.w*d;x.save();x.translate(p.x,p.y);x.rotate(p.a);x.scale(1,Math.cos(p.a*1.7));x.fillStyle=p.c;x.fillRect(-p.s,-p.s*.6,p.s*2,p.s*1.2);x.restore()}requestAnimationFrame(f)};requestAnimationFrame(f)}
+function celebrate(){if(leaders().length!==1)return;bg.duck=Date.now()+5000;play('fanfare');confetti()}
 // Background music: soft instrumentals that fade out for anything with its own song or clip
 const bg={on:true,m:0,list:[],now:[],busy:false};try{bg.on=localStorage.getItem('xqm')!=='0'}catch{}
-const hush=()=>{const g=G(),q=QS[g.i];return !bg.on||!!q?.media&&['clip','q','count','lock','ans'].includes(g.ph)};
+const hush=()=>{const g=G(),q=QS[g.i];return !bg.on||Date.now()<(bg.duck||0)||!!q?.media&&['clip','q','count','lock','ans'].includes(g.ph)};
 async function nextCarol(){bg.busy=true;if(!bg.list.length)bg.list=CAROLS.map(c=>[Math.random(),c]).sort((a,b)=>a[0]-b[0]).map(c=>c[1]);
 const [u,v]=bg.list[0];const src=await song(u);const a=new Audio(src);a.v=v;a.volume=0;
 try{if(!hush()){await a.play();bg.list.shift();bg.now.push(a)}}catch(e){if(e.name!=='NotAllowedError')bg.list.shift()}setTimeout(()=>{bg.busy=false},700)}
@@ -123,7 +134,7 @@ if(g.ph==='ans')h=`<header>${rd(q)}<span>Question ${q.k+1}${tb(g.i)?'':' of 10'}
 if(g.ph==='board')h=`<header><span>After round ${q.r+1} of 5</span><span>Next: ${esc(QS[g.i+1].round)}</span></header><section><h1>Scores so far</h1><div id="rk"></div></section>`;
 if(g.ph==='end'){const w=leaders();h=`<section><h1>${!w.length?'All done':w.length===1?esc(w[0].n)+' wins!':w.length===2?esc(w[0].n)+' and '+esc(w[1].n)+' tie!':'A '+w.length+'-way tie!'}</h1><div id="rk"></div></section>`}
 app.innerHTML=h+`<footer><div style="display:flex;gap:10px"><button class="sub" data-a="${g.ph==='lobby'||g.ph==='end'?'new':'back'}">${g.ph==='lobby'||g.ph==='end'?'New game':g.ph==='q'&&clip(q)?'Play clip again':'Back'}</button>${g.ph==='lobby'?'<button class="sub" data-a="beep">Test sound</button>':''}${!tb(g.i)&&['q','clip','count','lock','ans'].includes(g.ph)?`<button class="sub" data-a="endr">${g.ph==='ans'?'Skip to scores':'End round'}</button>`:''}<button class="sub" data-a="more" id="more" hidden>+30 seconds</button>${bgBtn()}</div><span id="info"></span><button class="go" data-a="step" id="step"></button></footer>`;
-if(g.ph==='clip')watchClip(g.i);
+if(g.ph==='clip')watchClip(g.i);if(g.ph==='end')celebrate();
 if(g.ph==='lobby'){const u=location.href.split('#')[0],c=qrcode(0,'M');c.addData(u);c.make();$('qr').innerHTML=c.createSvgTag({cellSize:8,margin:24,scalable:true})}
 const au=$('au');if(au){const cut=q.media[2];au.ontimeupdate=()=>{const b=$('bar');if(b)b.style.width=Math.min(100,100*au.currentTime/(cut||au.duration||30))+'%';if(cut&&au.currentTime>=cut&&!au.paused){au.pause();au.currentTime=0}};au.onplay=au.onpause=()=>{if(cut&&!au.paused){const t=setInterval(()=>{if(au.paused||!au.isConnected)return clearInterval(t);au.ontimeupdate()},25)}const b=document.querySelector('[data-a=play]');if(b)b.textContent=au.paused?'Play':'Pause'};au.onerror=()=>{$('info').textContent='This song would not load. Use Back or carry on.'};song(q.media[1]).then(u=>{if(!au.isConnected)return;au.src=u;if(g.ph==='q'||au.dataset.want)au.play().catch(()=>{})})}}
 const s=$('step'),info=$('info'),n=players().length;clearInterval(tick);
@@ -131,9 +142,9 @@ const onward=tb(g.i)?'Show the answer':q&&q.k<9?'Next question':'Finish round';
 if(g.ph==='lobby'){$('cnt').textContent=n?n+(n===1?' player is in':' players are in'):'Waiting for players';$('who').innerHTML=P().map(([id,p])=>`<button data-x="${esc(id)}" title="Remove">${esc(p.n)}</button>`).join('');s.textContent='Start the quiz';s.disabled=!n;info.textContent=ready<SONGS.length?'Loading songs: '+ready+' of '+SONGS.length:'Songs ready'}
 if(g.ph==='q'){const c=answered(g.i);info.textContent=c+' of '+n+' answered';s.textContent=n&&c>=n?onward:'10 seconds left';
 // A timed question runs its own clock, then goes into the usual last 10 seconds
-if(timed()){const f=()=>{const l=left(timed());if($('left'))$('left').textContent=l||'Time is up';if(!TEST)info.textContent=l+' seconds, '+c+' of '+n+' answered';if(TEST){if(!l)clearInterval(tick)}else if(l<=10){clearInterval(tick);goto({...g,ph:'count'});render()}};tick=setInterval(f,250);f()}}
+if(timed()){const f=()=>{const l=left(timed());if($('left'))$('left').textContent=l||'Time is up';if(!TEST)info.textContent=l+' seconds, '+c+' of '+n+' answered';if(TEST){countSound(l);if(!l){clearInterval(tick);play('chime')}}else if(l<=10){clearInterval(tick);goto({...g,ph:'count'});render()}};tick=setInterval(f,250);f()}}
 if(g.ph==='clip')s.textContent='Show the question';if(g.ph==='break')s.textContent='Start round '+(q.r+2);if(g.ph==='mark')s.textContent='Show the answers'
-if(g.ph==='count'){s.textContent='Stop now';const f=()=>{const l=left(10);info.textContent=(l?l+' seconds, ':'Time is up, ')+answered(g.i)+' of '+n+' answered';if($('left'))$('left').textContent=l||'Time is up';if(!l){clearInterval(tick);goto({...g,ph:'lock'})}};tick=setInterval(f,250);f()}
+if(g.ph==='count'){s.textContent='Stop now';const f=()=>{const l=left(10);countSound(l);info.textContent=(l?l+' seconds, ':'Time is up, ')+answered(g.i)+' of '+n+' answered';if($('left'))$('left').textContent=l||'Time is up';if(!l){clearInterval(tick);play('chime');goto({...g,ph:'lock'})}};tick=setInterval(f,250);f()}
 if(g.ph==='lock'){if($('left'))$('left').textContent='Time is up';info.textContent='Pens down. '+answered(g.i)+' of '+n+' answered';s.textContent=onward}
 if(g.ph==='ans'){info.textContent='Tap a name to change a mark';const a=(D.a||{})[K(g.i)]||{},m=(D.m||{})[K(g.i)]||{};$('marks').innerHTML=players().map(([id,p])=>`<button data-m="${esc(id)}" class="${m[id]?'y':''}" aria-pressed="${!!m[id]}"><span>${esc(p.n)}<small>${esc(a[id]||'No answer')}</small></span><span>${m[id]?'+'+pts(m[id]):'0'}</span></button>`).join('');s.textContent=tb(g.i)||final(g.i)===N-1&&after(g.i)>=N?'Final scores':after(g.i)<=final(g.i)?'Next answer':'Scores'}
 if(g.ph==='board'||g.ph==='end'){$('rk').innerHTML=rankHTML();s.textContent='Start round '+(q.r+2);if(g.ph==='end'){s.textContent='Tiebreaker';s.hidden=!(leaders().length>1&&nextTie())}}
@@ -145,7 +156,8 @@ if(!live)info.textContent='Reconnecting'}
 const slug=q=>'test-r'+(q.r+1)+'q'+(q.k+1);
 function openTest(){const i=QS.findIndex(q=>'#'+slug(q)===location.hash);live=true;shown='';D={p:{t:{n:'Test player'}},g:{i:-1,ph:'lobby',n:1}};
 if(i>=0){ask(i);return renderTV()}
-D.g=null;app.className='tv';app.innerHTML='<h1>Test the questions</h1><p>Pick any question. Nothing here affects the real game or its scores.</p>'+ROUNDS.map(([n],r)=>`<h2 style="margin-top:4vh">${esc(n)}</h2><ol class="tests">${QS.filter(q=>q.r===r).map(q=>`<li><a href="#${slug(q)}">${esc(q.text)}</a>${q.media?q.media[0]==='v'?' (clip)':' (song)':''}</li>`).join('')}</ol>`).join('')+'<p style="height:22vh"></p>';scrollTo(0,0)}
+if(location.hash==='#test-win'){D={p:{a:{n:'Test winner'},b:{n:'Second place'},c:{n:'Third place'}},m:{q0:{a:1,b:1,c:1},q1:{a:1,b:1},q2:{a:1}},g:{i:N-1,ph:'end',n:1}};return renderTV()}
+D.g=null;app.className='tv';app.innerHTML='<h1>Test the questions</h1><p>Pick any question. Nothing here affects the real game or its scores.</p>'+ROUNDS.map(([n],r)=>`<h2 style="margin-top:4vh">${esc(n)}</h2><ol class="tests">${QS.filter(q=>q.r===r).map(q=>`<li><a href="#${slug(q)}">${esc(q.text)}</a>${q.media?q.media[0]==='v'?' (clip)':' (song)':''}</li>`).join('')}</ol>`).join('')+'<p style="margin-top:4vh"><a href="#test-win" style="color:#ffd23f;font-weight:800">Winner screen with confetti and fanfare</a></p><p style="height:22vh"></p>';scrollTo(0,0)}
 
 /* ---------- Phones ---------- */
 let me={id:Math.random().toString(36).slice(2,12),n:'',g:''},view='',draft='',sent='',cd,busy=false;
