@@ -2,7 +2,7 @@
 const DB='https://christmas-quiz-5439b-default-rtdb.europe-west1.firebasedatabase.app/'+(window.ROOM||'party');
 const app=document.getElementById('app'),$=i=>document.getElementById(i),TV=location.hash==='#board';
 const QS=ROUNDS.flatMap(([round,l],r)=>l.map(([type,text,media,opts,key],k)=>({type,text,media,opts,round,r,k,ans:JSON.parse(atob(key))})));
-const N=40,tb=i=>i>=N; // questions from N on are tiebreakers
+const N=50,tb=i=>i>=N; // questions from N on are tiebreakers
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 // Shared state: g = where we are, p = players, a = answers, m = marks
 let D={},live=false,es;
@@ -69,7 +69,7 @@ if(g.ph==='q'||g.ph==='count'||g.ph==='lock')h=`<header><span>${esc(q.round)}</s
 if(g.ph==='break')h=`<section><h1>That's round ${q.r+1} done</h1><p class="q">Answers come after round 2. Next up: ${esc(QS[g.i+1].round)}</p></section>`;
 if(g.ph==='mark')h=`<section><h1>Time for the answers</h1><p class="q">${q.r===1?'Rounds 1 and 2':'Round '+(q.r+1)}, then the scores.</p></section>`;
 if(g.ph==='ans')h=`<header><span>Answers: ${esc(q.round)}</span><span>Question ${q.k+1}${tb(g.i)?'':' of 10'}</span></header><section><p style="margin:0;font-weight:800;font-size:22px">${esc(q.text)}</p><p class="ans">${esc(q.ans[0])}</p>${q.media&&q.media[0]==='a'?mediaHTML(q)+'<p></p>':''}<div class="marks" id="marks"></div><p>Yellow is a point. Tap a name to change it.</p></section>`;
-if(g.ph==='board')h=`<header><span>After round ${q.r+1} of 4</span><span>Next: ${esc(QS[g.i+1].round)}</span></header><section><h1>Scores so far</h1><div id="rk"></div></section>`;
+if(g.ph==='board')h=`<header><span>After round ${q.r+1} of 5</span><span>Next: ${esc(QS[g.i+1].round)}</span></header><section><h1>Scores so far</h1><div id="rk"></div></section>`;
 if(g.ph==='end'){const t=table(),w=leaders();h=`<section><h1>${w.length?esc(w.map(x=>x.n).join(' and '))+(w.length>1?' tie!':' wins!'):'All done'}</h1><div id="rk"></div>${t.some(x=>x.g)?`<h2 style="margin-top:26px">Christmas number one guesses</h2><div class="rank">${t.filter(x=>x.g).map(x=>`<div class="line"><span>${esc(x.n)}</span><span>${esc(x.g)}</span></div>`).join('')}</div>`:''}</section>`}
 app.innerHTML=h+`<footer><div style="display:flex;gap:10px"><button class="sub" data-a="${g.ph==='lobby'||g.ph==='end'?'new':'back'}">${g.ph==='lobby'||g.ph==='end'?'New game':'Back'}</button>${g.ph==='lobby'?'<button class="sub" data-a="beep">Test sound</button>':''}</div><span id="info"></span><button class="go" data-a="step" id="step"></button></footer>`;
 if(g.ph==='lobby'){const u=location.href.split('#')[0],c=qrcode(0,'M');c.addData(u);c.make();$('qr').innerHTML=c.createSvgTag({cellSize:8,margin:24,scalable:true})}
