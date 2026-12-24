@@ -1,6 +1,8 @@
 # christmas-day-quiz
 
-A family Christmas quiz played on phones, with live scores.
+A host-led family quiz. Questions, songs and clips play on the big screen; everyone answers on their phone.
 
-- Play: https://calum-gilchrist.github.io/christmas-day-quiz/
-- Scoreboard and QR code: https://calum-gilchrist.github.io/christmas-day-quiz/#board
+- Big screen (host): https://calum-gilchrist.github.io/christmas-day-quiz/#board
+- Players: https://calum-gilchrist.github.io/christmas-day-quiz/
+
+`questions.js` holds the questions, with the answers scrambled.
