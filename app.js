@@ -77,7 +77,11 @@ return show(g.ph==='end'?N-1:i)}
 const clipHTML=q=>{const [,id,from,to]=q.media;return `<iframe id="yt" class="vid" allow="autoplay; encrypted-media; fullscreen" referrerpolicy="strict-origin-when-cross-origin" title="Film clip" src="https://www.youtube.com/embed/${id}?autoplay=1&start=${from}&end=${to}&rel=0&playsinline=1&iv_load_policy=3&enablejsapi=1&origin=${encodeURIComponent(location.origin)}"></iframe>`};
 // When the clip reaches its end, the question comes up by itself
 function watchClip(i){if(!window.YT?.Player)return;new YT.Player('yt',{events:{onStateChange:e=>{const g=G();if(e.data===0&&g.ph==='clip'&&g.i===i){goto({i,ph:'q'});render()}},onError:()=>{if($('info'))$('info').textContent='This clip would not play'}}})}
-const mediaHTML=q=>!q.media?'':q.media[0]==='v'?'':`<div class="aud"><button class="go" data-a="play">Play</button><div class="t"><i id="bar"></i></div><button class="sub" data-a="again">Start again</button><audio id="au" src="${q.media[1]}" preload="auto"></audio></div>`;
+// Songs are downloaded whole and checked before they are played, because the odd download arrives cut short
+const songs={},SONGS=QS.filter(q=>q.media&&q.media[0]==='a').map(q=>q.media[1]);let ready=0;
+const song=u=>songs[u]??=(async()=>{for(let n=0;n<8;n++){try{const r=await fetch(u,{cache:n?'reload':'default',signal:AbortSignal.timeout(30000)}),b=await r.blob(),len=+r.headers.get('content-length');if(r.ok&&b.size>1e5&&(!len||b.size===len)){ready++;if(!TEST&&G().ph==='lobby')renderTV();return URL.createObjectURL(new Blob([b],{type:'audio/mp4'}))}}catch{}await new Promise(r=>setTimeout(r,400*(n+1)))}delete songs[u];return u})();
+async function loadSongs(){const l=[...SONGS];await Promise.all([1,2,3].map(async()=>{while(l.length)await song(l.shift())}))}
+const mediaHTML=q=>!q.media?'':q.media[0]==='v'?'':`<div class="aud"><button class="go" data-a="play">Play</button><div class="t"><i id="bar"></i></div><button class="sub" data-a="again">Start again</button><audio id="au" preload="auto"></audio></div>`;
 const rankHTML=()=>{const t=table(),one=t.length<6,rows=one?t.length:Math.ceil(t.length/2);return `<div class="rank ${one?'one':''}">${t.map(x=>`<div class="line" style="font-size:min(clamp(26px,2.9vw,58px),${(47/rows/1.75).toFixed(2)}vh)"><span>${x.pos}. ${esc(x.n)}</span>${G().ph==='end'&&x.g?`<small>No. 1 guess: ${esc(x.g)}</small>`:''}<b>${x.t}${x.b?' + '+x.b:''}</b></div>`).join('')}</div>`};
 function renderTV(){const g=G(),q=QS[g.i],id=g.i+(g.ph==='count'||g.ph==='lock'?'q':g.ph);app.className='tv';
 if(shown!==id){shown=id;let h='';
@@ -92,10 +96,10 @@ if(g.ph==='end'){const w=leaders();h=`<section><h1>${!w.length?'All done':w.leng
 app.innerHTML=h+`<footer><div style="display:flex;gap:10px"><button class="sub" data-a="${g.ph==='lobby'||g.ph==='end'?'new':'back'}">${g.ph==='lobby'||g.ph==='end'?'New game':g.ph==='q'&&clip(q)?'Play clip again':'Back'}</button>${g.ph==='lobby'?'<button class="sub" data-a="beep">Test sound</button>':''}</div><span id="info"></span><button class="go" data-a="step" id="step"></button></footer>`;
 if(g.ph==='clip')watchClip(g.i);
 if(g.ph==='lobby'){const u=location.href.split('#')[0],c=qrcode(0,'M');c.addData(u);c.make();$('qr').innerHTML=c.createSvgTag({cellSize:8,margin:24,scalable:true})}
-const au=$('au');if(au){const cut=q.media[2];au.ontimeupdate=()=>{const b=$('bar');if(b)b.style.width=Math.min(100,100*au.currentTime/(cut||au.duration||30))+'%';if(cut&&au.currentTime>=cut&&!au.paused){au.pause();au.currentTime=0}};au.onplay=au.onpause=()=>{const b=document.querySelector('[data-a=play]');if(b)b.textContent=au.paused?'Play':'Pause'};au.onerror=()=>{$('info').textContent='This song would not load. Use Back or carry on.'};if(g.ph==='q')au.play().catch(()=>{})}}
+const au=$('au');if(au){const cut=q.media[2];au.ontimeupdate=()=>{const b=$('bar');if(b)b.style.width=Math.min(100,100*au.currentTime/(cut||au.duration||30))+'%';if(cut&&au.currentTime>=cut&&!au.paused){au.pause();au.currentTime=0}};au.onplay=au.onpause=()=>{const b=document.querySelector('[data-a=play]');if(b)b.textContent=au.paused?'Play':'Pause'};au.onerror=()=>{$('info').textContent='This song would not load. Use Back or carry on.'};song(q.media[1]).then(u=>{if(!au.isConnected)return;au.src=u;if(g.ph==='q'||au.dataset.want)au.play().catch(()=>{})})}}
 const s=$('step'),info=$('info'),n=players().length;clearInterval(tick);
 const onward=tb(g.i)?'Show the answer':q&&q.k<9?'Next question':'Finish round';
-if(g.ph==='lobby'){$('cnt').textContent=n?n+(n===1?' player is in':' players are in'):'Waiting for players';$('who').innerHTML=P().map(([id,p])=>`<button data-x="${esc(id)}" title="Remove">${esc(p.n)}</button>`).join('');s.textContent='Start the quiz';s.disabled=!n;info.textContent=''}
+if(g.ph==='lobby'){$('cnt').textContent=n?n+(n===1?' player is in':' players are in'):'Waiting for players';$('who').innerHTML=P().map(([id,p])=>`<button data-x="${esc(id)}" title="Remove">${esc(p.n)}</button>`).join('');s.textContent='Start the quiz';s.disabled=!n;info.textContent=ready<SONGS.length?'Loading songs: '+ready+' of '+SONGS.length:'Songs ready'}
 if(g.ph==='q'){const c=answered(g.i);info.textContent=c+' of '+n+' answered';s.textContent=n&&c>=n?onward:'10 seconds left'}
 if(g.ph==='clip')s.textContent='Show the question';if(g.ph==='break')s.textContent='Start round '+(q.r+2);if(g.ph==='mark')s.textContent='Show the answers'
 if(g.ph==='count'){s.textContent='Stop now';const end=(g.n||0)+10000,f=()=>{const l=Math.max(0,Math.min(10,Math.ceil((end-Date.now())/1000)));info.textContent=l?l+' seconds':'Time is up';if(!l){clearInterval(tick);goto({...g,ph:'lock'})}};tick=setInterval(f,250);f()}
@@ -146,8 +150,9 @@ if(d.a==='step')step(),render();
 if(d.a==='list'){location.hash='test';return}
 if(d.a==='back')back(),render();
 if(d.a==='beep'){const c=new AudioContext();[523,659,784].forEach((f,i)=>{const o=c.createOscillator(),v=c.createGain();o.frequency.value=f;v.gain.value=.25;o.connect(v).connect(c.destination);o.start(c.currentTime+i*.25);o.stop(c.currentTime+i*.25+.22)})}
-if(d.a==='play')au.paused?au.play().catch(()=>{$('info').textContent='This song would not play.'}):au.pause();
-if(d.a==='again'){au.currentTime=0;au.play().catch(()=>{})}
+if(d.a==='play'&&!au.src){au.dataset.want=1;$('info').textContent='Loading the song'}
+else if(d.a==='play')au.paused?au.play().catch(()=>{$('info').textContent='This song would not play.'}):au.pause();
+if(d.a==='again'&&au.src){au.currentTime=0;au.play().catch(()=>{})}
 if(d.a==='new'){if(!sure){sure=1;b.textContent='Tap again: clears everyone';setTimeout(()=>{sure=0;if(b.isConnected)b.textContent='New game'},4000);return}sure=0;shown='';write('',{g:{i:-1,ph:'lobby',n:Date.now()}});render()}
 if(d.x){if(d.sure){write('p/'+d.x,null);render()}else{b.dataset.sure=1;b.textContent='Tap again to remove'}}
 if(d.m){const p='m/'+K(G().i)+'/'+d.m,on=((D.m||{})[K(G().i)]||{})[d.m];write(p,on?0:1);render()}
@@ -156,4 +161,4 @@ if(d.a==='send'){submit($('in').value);$('in').blur()}
 if(d.o!=null){submit(d.o);render()}});
 app.addEventListener('keydown',e=>{if(e.key==='Enter'){if(e.target.id==='in'){submit(e.target.value);e.target.blur()}if(e.target.id==='name'||e.target.id==='guess')document.querySelector('[data-a=join]').click()}});
 addEventListener('hashchange',()=>TEST&&location.hash.startsWith('#test')?openTest():location.reload());
-connect();if(TV){document.body.className='host';const t=document.createElement('script');window.onYouTubeIframeAPIReady=()=>{if(G().ph==='clip'&&$('yt'))watchClip(G().i)};t.src='https://www.youtube.com/iframe_api';document.head.append(t);awake();TEST?openTest():render()}
+connect();if(TV){document.body.className='host';const t=document.createElement('script');window.onYouTubeIframeAPIReady=()=>{if(G().ph==='clip'&&$('yt'))watchClip(G().i)};t.src='https://www.youtube.com/iframe_api';document.head.append(t);awake();TEST?openTest():(render(),loadSongs())}
