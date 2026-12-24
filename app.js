@@ -1,7 +1,7 @@
 'use strict';
 const DB='https://christmas-quiz-5439b-default-rtdb.europe-west1.firebasedatabase.app/'+(window.ROOM||'party');
 const app=document.getElementById('app'),$=i=>document.getElementById(i),TEST=location.hash.startsWith('#test'),TV=TEST||location.hash==='#board';
-const QS=ROUNDS.flatMap(([round,l],r)=>l.map(([type,text,media,opts,key],k)=>({type,text,media,opts,round,r,k,ans:JSON.parse(atob(key))})));
+const QS=ROUNDS.flatMap(([round,l],r)=>l.map(([type,text,media,opts,key,note],k)=>({note,type,text,media,opts,round,r,k,ans:JSON.parse(atob(key))})));
 const N=50,tb=i=>i>=N; // questions from N on are tiebreakers
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 // Shared state: g = where we are, p = players, a = answers, m = marks
@@ -97,7 +97,7 @@ if(g.ph==='q'||g.ph==='count'||g.ph==='lock')h=`<header>${rd(q)}<span>Question $
 if(g.ph==='clip')h=`<header>${rd(q)}<span>Watch closely</span></header><section class="clip">${clipHTML(q)}</section>`;
 if(g.ph==='break')h=`<section><h1>${pic(q.r+1)} That's round ${q.r+1} done</h1><p class="q">Answers come after round ${q.r+2}. Next up: ${esc(QS[g.i+1].round)}</p></section>`;
 if(g.ph==='mark')h=`<section><h1>Time for the answers</h1><p class="q">${q.r===4?'Round 5':'Rounds '+q.r+' and '+(q.r+1)}, then the scores.</p></section>`;
-if(g.ph==='ans')h=`<header>${rd(q)}<span>Question ${q.k+1}${tb(g.i)?'':' of 10'}</span></header><section><p class="sm">${esc(q.text)}</p><div class="row"><p class="ans">${esc(q.ans[0])}</p>${q.media&&q.media[0]==='a'?mediaHTML(q):''}</div><div class="marks ${players().length>8?'many':''}" id="marks"></div></section>`;
+if(g.ph==='ans')h=`<header>${rd(q)}<span>Question ${q.k+1}${tb(g.i)?'':' of 10'}</span></header><section><p class="sm">${esc(q.text)}</p><div class="row"><div><p class="ans">${esc(q.ans[0])}</p>${q.note?`<p class="sm" style="margin-bottom:2vh">${esc(q.note)}</p>`:''}</div>${q.media&&q.media[0]==='a'?mediaHTML(q):''}</div><div class="marks ${players().length>8?'many':''}" id="marks"></div></section>`;
 if(g.ph==='board')h=`<header><span>After round ${q.r+1} of 5</span><span>Next: ${esc(QS[g.i+1].round)}</span></header><section><h1>Scores so far</h1><div id="rk"></div></section>`;
 if(g.ph==='end'){const w=leaders();h=`<section><h1>${!w.length?'All done':w.length===1?esc(w[0].n)+' wins!':w.length===2?esc(w[0].n)+' and '+esc(w[1].n)+' tie!':'A '+w.length+'-way tie!'}</h1><div id="rk"></div></section>`}
 app.innerHTML=h+`<footer><div style="display:flex;gap:10px"><button class="sub" data-a="${g.ph==='lobby'||g.ph==='end'?'new':'back'}">${g.ph==='lobby'||g.ph==='end'?'New game':g.ph==='q'&&clip(q)?'Play clip again':'Back'}</button>${g.ph==='lobby'?'<button class="sub" data-a="beep">Test sound</button>':''}${!tb(g.i)&&['q','clip','count','lock','ans'].includes(g.ph)?`<button class="sub" data-a="endr">${g.ph==='ans'?'Skip to scores':'End round'}</button>`:''}</div><span id="info"></span><button class="go" data-a="step" id="step"></button></footer>`;
@@ -137,7 +137,7 @@ else if(open){sent=((D.a||{})[K(g.i)]||{})[me.id]||'';draft=sent;h=`<p class="rd
 else if(out&&g.ph!=='end')h=`<h1>Tiebreaker</h1><p>Watch the big screen: ${esc(players().map(([,p])=>p.n).join(' against '))}.</p>`;
 else if(g.ph==='clip')h=`<h1>Eyes on the big screen!</h1><p class="q">The question comes after the clip.</p>`;
 else if(g.ph==='break'||g.ph==='mark')h=`<h1>Round ${q.r+1} done</h1><p>${g.ph==='mark'?'Watch the big screen for the answers.':'Next round coming up. Answers come after round '+(q.r+2)+'.'}</p>`;
-else if(g.ph==='ans')h=`<p>${esc(q.text)}</p><p class="big" id="res" style="font-size:46px"></p><p class="q">Answer: ${esc(q.ans[0])}</p><p id="mine"></p>`;
+else if(g.ph==='ans')h=`<p>${esc(q.text)}</p><p class="big" id="res" style="font-size:46px"></p><p class="q">Answer: ${esc(q.ans[0])}${q.note?' ('+esc(q.note)+')':''}</p><p id="mine"></p>`;
 else h=`<h1>${g.ph==='end'?'Final scores':'Scores so far'}</h1><p class="big" id="tot2"></p><p id="tot"></p>`;
 app.innerHTML=h;scrollTo(0,0)}
 if(open&&inn){note();document.querySelectorAll('[data-o]').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.o===sent);b.disabled=g.ph==='lock'});const x=$('in');if(x)x.disabled=g.ph==='lock';const b=document.querySelector('[data-a=send]');if(b)b.disabled=g.ph==='lock';
