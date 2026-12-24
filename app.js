@@ -1,6 +1,6 @@
 'use strict';
 const DB='https://christmas-quiz-5439b-default-rtdb.europe-west1.firebasedatabase.app/'+(window.ROOM||'party');
-const app=document.getElementById('app'),$=i=>document.getElementById(i),TV=location.hash==='#board';
+const app=document.getElementById('app'),$=i=>document.getElementById(i),TEST=location.hash.startsWith('#test'),TV=TEST||location.hash==='#board';
 const QS=ROUNDS.flatMap(([round,l],r)=>l.map(([type,text,media,opts,key],k)=>({type,text,media,opts,round,r,k,ans:JSON.parse(atob(key))})));
 const N=50,tb=i=>i>=N; // questions from N on are tiebreakers
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -12,13 +12,13 @@ async function call(method,path,v){for(let n=0;n<40;n++){try{const r=await fetch
 // Saves go one at a time, in order, and anything waiting is sent together, so phones never lag behind the TV
 const queue=[];let sending=false;
 const clash=(a,b)=>a!==b&&(a.startsWith(b+'/')||b.startsWith(a+'/'));
-function write(path,v){put(path,v);v=v===null?null:JSON.parse(JSON.stringify(v));let b=queue[queue.length-1];
+function write(path,v){put(path,v);if(TEST)return Promise.resolve(true);v=v===null?null:JSON.parse(JSON.stringify(v));let b=queue[queue.length-1];
 if(!path||!b||b.busy||b.root||Object.keys(b.v).some(k=>clash(k,path))){b={v:{},root:!path};b.done=new Promise(r=>b.end=r);queue.push(b)}
 if(path)b.v[path]=v;else b.v=v;pump();return b.done}
 async function pump(){if(sending)return;sending=true;while(queue.length){const b=queue[0];b.busy=true;b.end(await call(b.root?'PUT':'PATCH','',b.v));queue.shift()}sending=false}
 // Ignore news about the game that is older than what this screen already knows
 const take=(path,v)=>{const now=D.g;if(path==='/g'&&now&&v&&v.n<now.n)return;put(path,v);if(path==='/'&&TV&&now&&D.g&&D.g.n<now.n)D.g=now};
-function connect(){es?.close();es=new EventSource(DB+'.json');
+function connect(){if(TEST)return;es?.close();es=new EventSource(DB+'.json');
 es.addEventListener('put',e=>{const {path,data}=JSON.parse(e.data);take(path,data);live=true;render()});
 es.addEventListener('patch',e=>{const {path,data}=JSON.parse(e.data);for(const k in data)take((path==='/'?'':path)+'/'+k,data[k]);render()});
 es.onerror=()=>{live=false;render();if(es.readyState===2)setTimeout(connect,3000)}}
@@ -57,6 +57,7 @@ const ask=(i,e)=>{if((D.m||{})[K(i)])write('m/'+K(i),null);return goto({i,ph:cli
 const show=i=>{const e=G().e;if(!(D.m||{})[K(i)])write('m/'+K(i),{_:0,...mark(i)});return goto({i,ph:'ans',...(tb(i)&&e?{e}:{})})};
 const nextTie=()=>{for(let i=N;i<QS.length;i++)if(!(D.m||{})[K(i)])return i;return 0};
 function step(){const g=G(),i=g.i,q=QS[i];
+if(TEST){if(g.ph==='clip')return goto({i,ph:'q'});if(g.ph==='q')return show(i);const n=(i+1)%QS.length;history.replaceState(null,'','#'+slug(QS[n]));return ask(n)}
 if(g.ph==='lobby')return ask(0);
 if(g.ph==='clip')return goto({i,ph:'q'});
 if(g.ph==='q'&&!(players().length&&answered(i)>=players().length))return goto({...g,ph:'count'});
@@ -101,7 +102,14 @@ if(g.ph==='count'){s.textContent='Stop now';const end=(g.n||0)+10000,f=()=>{cons
 if(g.ph==='lock'){info.textContent='Pens down. '+answered(g.i)+' of '+n+' answered';s.textContent=onward}
 if(g.ph==='ans'){info.textContent='Tap a name to change a mark';const a=(D.a||{})[K(g.i)]||{},m=(D.m||{})[K(g.i)]||{};$('marks').innerHTML=players().map(([id,p])=>`<button data-m="${esc(id)}" class="${m[id]?'y':''}" aria-pressed="${!!m[id]}"><span>${esc(p.n)}<small>${esc(a[id]||'No answer')}</small></span><span>${m[id]?'+1':'0'}</span></button>`).join('');s.textContent=tb(g.i)||g.i===N-1?'Final scores':q.k<9||hold(q.r)?'Next answer':'Scores'}
 if(g.ph==='board'||g.ph==='end'){$('rk').innerHTML=rankHTML();s.textContent='Start round '+(q.r+2);if(g.ph==='end'){s.textContent='Tiebreaker';s.hidden=!(leaders().length>1&&nextTie())}}
+if(TEST){document.querySelector('footer div').innerHTML=(clip(q)&&g.ph==='q'?'<button class="sub" data-a="back">Play clip again</button>':'')+'<button class="sub" data-a="list">All questions</button>';info.textContent='Test only';s.textContent=g.ph==='clip'?'Show the question':g.ph==='q'?'Show the answer':'Next question';s.hidden=false}
 if(!live)info.textContent='Reconnecting'}
+
+/* ---------- Testing single questions: #test lists them, #test-r4q1 opens one. Nothing is saved. ---------- */
+const slug=q=>'test-r'+(q.r+1)+'q'+(q.k+1);
+function openTest(){const i=QS.findIndex(q=>'#'+slug(q)===location.hash);live=true;shown='';D={p:{t:{n:'Test player'}},g:{i:-1,ph:'lobby',n:1}};
+if(i>=0){ask(i);return renderTV()}
+D.g=null;app.className='tv';app.innerHTML='<h1>Test the questions</h1><p>Pick any question. Nothing here affects the real game or its scores.</p>'+ROUNDS.map(([n],r)=>`<h2 style="margin-top:4vh">${esc(n)}</h2><ol class="tests">${QS.filter(q=>q.r===r).map(q=>`<li><a href="#${slug(q)}">${esc(q.text)}</a>${q.media?q.media[0]==='v'?' (clip)':' (song)':''}</li>`).join('')}</ol>`).join('')+'<p style="height:22vh"></p>';scrollTo(0,0)}
 
 /* ---------- Phones ---------- */
 let me={id:Math.random().toString(36).slice(2,12),n:'',g:''},view='',draft='',sent='',cd,busy=false;
@@ -135,6 +143,7 @@ const render=()=>TV?renderTV():renderPhone();
 let sure=0;
 app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,au=$('au');
 if(d.a==='step')step(),render();
+if(d.a==='list'){location.hash='test';return}
 if(d.a==='back')back(),render();
 if(d.a==='beep'){const c=new AudioContext();[523,659,784].forEach((f,i)=>{const o=c.createOscillator(),v=c.createGain();o.frequency.value=f;v.gain.value=.25;o.connect(v).connect(c.destination);o.start(c.currentTime+i*.25);o.stop(c.currentTime+i*.25+.22)})}
 if(d.a==='play')au.paused?au.play().catch(()=>{$('info').textContent='This song would not play.'}):au.pause();
@@ -146,5 +155,5 @@ if(d.a==='join'){const n=$('name').value.trim();if(!n)return $('name').focus();m
 if(d.a==='send'){submit($('in').value);$('in').blur()}
 if(d.o!=null){submit(d.o);render()}});
 app.addEventListener('keydown',e=>{if(e.key==='Enter'){if(e.target.id==='in'){submit(e.target.value);e.target.blur()}if(e.target.id==='name'||e.target.id==='guess')document.querySelector('[data-a=join]').click()}});
-addEventListener('hashchange',()=>location.reload());
-connect();if(TV){document.body.className='host';const t=document.createElement('script');t.src='https://www.youtube.com/iframe_api';document.head.append(t);awake();render()}
+addEventListener('hashchange',()=>TEST&&location.hash.startsWith('#test')?openTest():location.reload());
+connect();if(TV){document.body.className='host';const t=document.createElement('script');window.onYouTubeIframeAPIReady=()=>{if(G().ph==='clip'&&$('yt'))watchClip(G().i)};t.src='https://www.youtube.com/iframe_api';document.head.append(t);awake();TEST?openTest():render()}
