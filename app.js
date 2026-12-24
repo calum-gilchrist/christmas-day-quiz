@@ -72,7 +72,7 @@ const clip=q=>q.media&&q.media[0]==='v';
 const ask=(i,e)=>{if((D.cut||{})['r'+QS[i].r]!=null)write('cut/r'+QS[i].r,null);if((D.m||{})[K(i)])write('m/'+K(i),null);return goto({i,ph:clip(QS[i])?'clip':'q',...(e?{e}:{})})};
 const show=i=>{const e=G().e;if(!(D.m||{})[K(i)])write('m/'+K(i),{_:0,...mark(i)});return goto({i,ph:'ans',...(tb(i)&&e?{e}:{})})};
 const nextTie=()=>{for(let i=N;i<QS.length;i++)if(!(D.m||{})[K(i)])return i;return 0};
-// After the final scores: read out what people wrote when they joined, then show who it was
+// After the final scores: read out the favourite songs people gave when they joined, then show who it was
 const secrets=()=>P().filter(([,p])=>typeof p.s==='string'&&p.s.trim()).sort((a,b)=>a[0]<b[0]?-1:1),who=(w,r)=>goto({i:G().i,ph:'who',w,r}),finish=()=>goto({i:G().i,ph:'end',x:1});
 const moreTies=()=>leaders().length>1&&!!nextTie();
 function step(){const g=G(),i=g.i,q=QS[i];
@@ -136,7 +136,7 @@ if(g.ph==='q'||g.ph==='count'||g.ph==='lock')h=`<header>${rd(q)}<span>Question $
 if(g.ph==='clip')h=`<header>${rd(q)}<span>Watch closely</span></header><section class="clip">${clipHTML(q)}</section>`;
 if(g.ph==='break')h=`<section><h1>${pic(q.r+1)} That's round ${q.r+1} done</h1><p class="q">Answers come after round ${q.r+2}. Next up: ${esc(QS[g.i+1].round)}</p></section>`;
 if(g.ph==='mark')h=`<section><h1>Time for the answers</h1><p class="q">${q.r===4?'Round 5':'Rounds '+q.r+' and '+(q.r+1)}, then the scores.</p></section>`;
-if(g.ph==='who'){const [,p]=secrets()[g.w]||[,{n:'',s:''}];h=`<header><h2>Who wrote this?</h2><span>${g.w+1} of ${secrets().length}</span></header><section><p class="q" ${p.s.length>60?'style="font-size:clamp(30px,4vw,80px)"':''}>${esc(p.s)}</p><p class="ans">${g.r?esc(p.n):'&nbsp;'}</p></section>`}
+if(g.ph==='who'){const [,p]=secrets()[g.w]||[,{n:'',s:''}];h=`<header><h2>Whose favourite song is this?</h2><span>${g.w+1} of ${secrets().length}</span></header><section><p class="q" ${p.s.length>60?'style="font-size:clamp(30px,4vw,80px)"':''}>${esc(p.s)}</p><p class="ans">${g.r?esc(p.n):'&nbsp;'}</p></section>`}
 if(g.ph==='ans')h=`<header>${rd(q)}<span>Question ${q.k+1}${tb(g.i)?'':' of 10'}</span></header><section><div>${qText(q,"sm")}</div><div class="row"><div><p class="ans">${esc(q.ans[0])}</p>${q.note?`<p class="sm" style="margin-bottom:2vh">${esc(q.note)}</p>`:''}</div>${q.media&&q.media[0]==='a'?mediaHTML(q):''}</div><div class="marks ${players().length>8?'many':''}" id="marks"></div></section>`;
 if(g.ph==='board')h=`<header><span>After round ${q.r+1} of 5</span><span>Next: ${esc(QS[g.i+1].round)}</span></header><section><h1>Scores so far</h1><div id="rk"></div></section>`;
 if(g.ph==='end'){const w=leaders();h=`<section><h1>${!w.length?'All done':w.length===1?esc(w[0].n)+' wins!':w.length===2?esc(w[0].n)+' and '+esc(w[1].n)+' tie!':'A '+w.length+'-way tie!'}</h1><div id="rk"></div></section>`}
@@ -154,7 +154,7 @@ if(g.ph==='clip')s.textContent='Show the question';if(g.ph==='break')s.textConte
 if(g.ph==='count'){s.textContent='Stop now';const f=()=>{const l=left(10);countSound(l);info.textContent=(l?l+' seconds, ':'Time is up, ')+answered(g.i)+' of '+n+' answered';if($('left'))$('left').textContent=l||'Time is up';if(!l){clearInterval(tick);play('chime');goto({...g,ph:'lock'})}};tick=setInterval(f,250);f()}
 if(g.ph==='lock'){if($('left'))$('left').textContent='Time is up';info.textContent='Pens down. '+answered(g.i)+' of '+n+' answered';s.textContent=onward}
 if(g.ph==='ans'){info.textContent='Tap a name to change a mark';const a=(D.a||{})[K(g.i)]||{},m=(D.m||{})[K(g.i)]||{};$('marks').innerHTML=players().map(([id,p])=>`<button data-m="${esc(id)}" class="${m[id]?'y':''}" aria-pressed="${!!m[id]}"><span>${esc(p.n)}<small>${esc(a[id]||'No answer')}</small></span><span>${m[id]?'+'+pts(m[id]):'0'}</span></button>`).join('');s.textContent=tb(g.i)||final(g.i)===N-1&&after(g.i)>=N?'Final scores':after(g.i)<=final(g.i)?'Next answer':'Scores'}
-if(g.ph==='board'||g.ph==='end'){$('rk').innerHTML=rankHTML();s.textContent='Start round '+(q.r+2);if(g.ph==='end'){s.textContent=moreTies()?'Tiebreaker':'Who wrote what?';s.hidden=!moreTies()&&!secrets().length}}
+if(g.ph==='board'||g.ph==='end'){$('rk').innerHTML=rankHTML();s.textContent='Start round '+(q.r+2);if(g.ph==='end'){s.textContent=moreTies()?'Tiebreaker':'Favourite songs';s.hidden=!moreTies()&&!secrets().length}}
 if(g.ph==='who')s.textContent=!g.r?'Show who':g.w+1<secrets().length?'Next one':'Back to the scores'
 if($('sent')){$('sent').classList.toggle('many',n>8);$('sent').innerHTML=players().map(([id,p])=>{const y=sentIn(g.i,id);return `<span class="${y?'y':''}">${y?'✓ ':''}${esc(p.n)}</span>`}).join('');$('more').hidden=answered(g.i)>=n||g.ph==='q'&&!timed()}
 if(TEST){document.querySelector('footer div').innerHTML=(clip(q)&&g.ph==='q'?'<button class="sub" data-a="back">Play clip again</button>':'')+'<button class="sub" data-a="list">All questions</button>'+bgBtn();info.textContent='Test only';if(g.ph!=='end'&&g.ph!=='who')s.textContent=g.ph==='clip'?'Show the question':g.ph==='q'?'Show the answer':'Next question';s.hidden=false}
@@ -164,8 +164,8 @@ if(!live)info.textContent='Reconnecting'}
 const slug=q=>'test-r'+(q.r+1)+'q'+(q.k+1);
 function openTest(){const i=QS.findIndex(q=>'#'+slug(q)===location.hash);live=true;shown='';D={p:{t:{n:'Test player'}},g:{i:-1,ph:'lobby',n:1}};
 if(i>=0){ask(i);return renderTV()}
-if(location.hash==='#test-win'){D={p:{a:{n:'Test winner',s:'The Snowman'},b:{n:'Second place',s:'What do you get if you cross a snowman with a vampire? Frostbite!'},c:{n:'Third place'}},m:{q0:{a:1,b:1,c:1},q1:{a:1,b:1},q2:{a:1}},g:{i:N-1,ph:'end',n:1}};return renderTV()}
-D.g=null;app.className='tv';app.innerHTML='<h1>Test the questions</h1><p>Pick any question. Nothing here affects the real game or its scores.</p>'+ROUNDS.map(([n],r)=>`<h2 style="margin-top:4vh">${esc(n)}</h2><ol class="tests">${QS.filter(q=>q.r===r).map(q=>`<li><a href="#${slug(q)}">${esc(q.text)}</a>${q.media?q.media[0]==='v'?' (clip)':' (song)':''}</li>`).join('')}</ol>`).join('')+'<p style="margin-top:4vh"><a href="#test-win" style="color:#ffd23f;font-weight:800">Winner screen, then who wrote what</a></p><p style="height:22vh"></p>';scrollTo(0,0)}
+if(location.hash==='#test-win'){D={p:{a:{n:'Test winner',s:'Last Christmas'},b:{n:'Second place',s:'Rockin\' Around the Christmas Tree'},c:{n:'Third place'}},m:{q0:{a:1,b:1,c:1},q1:{a:1,b:1},q2:{a:1}},g:{i:N-1,ph:'end',n:1}};return renderTV()}
+D.g=null;app.className='tv';app.innerHTML='<h1>Test the questions</h1><p>Pick any question. Nothing here affects the real game or its scores.</p>'+ROUNDS.map(([n],r)=>`<h2 style="margin-top:4vh">${esc(n)}</h2><ol class="tests">${QS.filter(q=>q.r===r).map(q=>`<li><a href="#${slug(q)}">${esc(q.text)}</a>${q.media?q.media[0]==='v'?' (clip)':' (song)':''}</li>`).join('')}</ol>`).join('')+'<p style="margin-top:4vh"><a href="#test-win" style="color:#ffd23f;font-weight:800">Winner screen, then favourite songs</a></p><p style="height:22vh"></p>';scrollTo(0,0)}
 
 /* ---------- Phones ---------- */
 let me={id:Math.random().toString(36).slice(2,12),n:'',g:''},view='',draft='',sent='',cd,busy=false;
@@ -176,14 +176,14 @@ function note(){const e=$('note');if(!e)return;const g=G();e.textContent=busy?'S
 function renderPhone(){const g=G(),q=QS[g.i],inn=!!(D.p||{})[me.id];if(!live&&!D.g&&!D.p&&!view){return}
 const out=tb(g.i)&&!inTie(me.id),open=!out&&(g.ph==='q'||g.ph==='count'||g.ph==='lock'),id=!inn?'join':open?g.i+'q':g.i+g.ph;
 if(view!==id){view=id;clearInterval(cd);cd=0;let h='';
-if(!inn)h=`<h1>The Gilchrist - Lewis Christmas Quiz</h1><p>Watch the big screen for the questions and answer on here.</p><label for="name">Your name or team</label><input id="name" maxlength="20" autocomplete="off" value="${esc(me.n)}"><label for="secret">Your favourite Christmas film, song or joke (don't tell anyone!)</label><textarea id="secret" maxlength="160" rows="3">${esc(me.s||'')}</textarea><p style="margin:6px 0 0">Optional. At the end, everyone guesses who wrote what.</p><button class="go" data-a="join">Join in</button>`;
+if(!inn)h=`<h1>The Gilchrist - Lewis Christmas Quiz</h1><p>Watch the big screen for the questions and answer on here.</p><label for="name">Your name or team</label><input id="name" maxlength="20" autocomplete="off" value="${esc(me.n)}"><label for="secret">Your favourite Christmas song (don't tell anyone!)</label><input id="secret" maxlength="60" autocomplete="off" value="${esc(me.s||'')}"><p style="margin:6px 0 0">Optional. At the end, everyone guesses whose is whose.</p><button class="go" data-a="join">Join in</button>`;
 else if(g.ph==='lobby')h=`<h1>You're in, ${esc(me.n)}</h1><p>Watch the big screen. The first question will appear here when the quiz starts.</p>`;
 else if(open){sent=((D.a||{})[K(g.i)]||{})[me.id]||'';draft=sent;h=`<p class="rd">${pic(q.r)}${esc(q.round)}, question ${q.k+1}</p>${qText(q)}${near(g.i)?`<p>${RULE}</p>`:''}${q.limit?`<p>You have ${q.limit} seconds. The clock is on the big screen.</p>`:''}`+(q.opts?q.opts.map(o=>`<button data-o="${esc(o)}">${esc(o)}</button>`).join(''):`<label for="in">Your answer</label><input id="in" maxlength="80" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send" ${q.type==='n'?'inputmode="numeric"':''} value="${esc(sent)}"><button class="go" data-a="send">Send answer</button>`)+`<p class="note" id="note" role="status"></p><p class="big" id="cd"></p>`}
 else if(out&&g.ph!=='end')h=`<h1>Tiebreaker</h1><p>Watch the big screen: ${esc(players().map(([,p])=>p.n).join(' against '))}.</p>`;
 else if(g.ph==='clip')h=`<h1>Eyes on the big screen!</h1><p class="q">The question comes after the clip.</p>`;
 else if(g.ph==='break'||g.ph==='mark')h=`<h1>Round ${q.r+1} done</h1><p>${g.ph==='mark'?'Watch the big screen for the answers.':'Next round coming up. Answers come after round '+(q.r+2)+'.'}</p>`;
 else if(g.ph==='ans')h=`<p>${esc(q.text)}</p><p class="big" id="res" style="font-size:46px"></p><p class="q">Answer: ${esc(q.ans[0])}${q.note?' ('+esc(q.note)+')':''}</p><p id="mine"></p>`;
-else if(g.ph==='who')h=`<h1>Who wrote this?</h1><p class="q">Watch the big screen and shout out your guess. If it's yours, keep a straight face!</p>`;
+else if(g.ph==='who')h=`<h1>Whose favourite song is this?</h1><p class="q">Watch the big screen and shout out your guess. If it's yours, keep a straight face!</p>`;
 else h=`<h1>${g.ph==='end'?'Final scores':'Scores so far'}</h1><p class="big" id="tot2"></p><p id="tot"></p>`;
 app.innerHTML=h;scrollTo(0,0)}
 if(open&&inn){note();document.querySelectorAll('[data-o]').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.o===sent);b.disabled=g.ph==='lock'});const x=$('in');if(x)x.disabled=g.ph==='lock';const b=document.querySelector('[data-a=send]');if(b)b.disabled=g.ph==='lock';
@@ -215,6 +215,6 @@ if(d.m){const p='m/'+K(G().i)+'/'+d.m,on=((D.m||{})[K(G().i)]||{})[d.m];write(p,
 if(d.a==='join'){const n=$('name').value.trim();if(!n)return $('name').focus();me.n=n;me.s=$('secret').value.trim().replace(/\s+/g,' ');delete me.g;keep();awake();write('p/'+me.id,{n:me.n,s:me.s});render()}
 if(d.a==='send'){submit($('in').value);$('in').blur()}
 if(d.o!=null){submit(d.o);render()}});
-app.addEventListener('keydown',e=>{if(e.key==='Enter'){if(e.target.id==='in'){submit(e.target.value);e.target.blur()}if(e.target.id==='name')document.querySelector('[data-a=join]').click()}});
+app.addEventListener('keydown',e=>{if(e.key==='Enter'){if(e.target.id==='in'){submit(e.target.value);e.target.blur()}if(e.target.id==='name'||e.target.id==='secret')document.querySelector('[data-a=join]').click()}});
 addEventListener('hashchange',()=>TEST&&location.hash.startsWith('#test')?openTest():location.reload());
 connect();if(TV){document.body.className='host';const t=document.createElement('script');window.onYouTubeIframeAPIReady=()=>{if(G().ph==='clip'&&$('yt'))watchClip(G().i)};t.src='https://www.youtube.com/iframe_api';document.head.append(t);awake();setInterval(playCarols,100);TEST?openTest():(render(),loadSongs().then(async()=>{for(const [u] of CAROLS)await song(u)}))}
