@@ -1,7 +1,7 @@
 'use strict';
 const DB='https://christmas-quiz-5439b-default-rtdb.europe-west1.firebasedatabase.app/'+(window.ROOM||'party');
 const app=document.getElementById('app'),$=i=>document.getElementById(i),TEST=location.hash.startsWith('#test'),TV=TEST||location.hash==='#board';
-const QS=ROUNDS.flatMap(([round,l],r)=>l.map(([type,text,media,opts,key,note,limit,half],k)=>({note,limit,half,type,text,media,opts,round,r,k,ans:JSON.parse(atob(key))})));
+const QS=ROUNDS.flatMap(([round,l],r)=>l.map(([type,text,media,opts,key,note,limit,half,img],k)=>({note,limit,half,img,type,text,media,opts,round,r,k,ans:JSON.parse(atob(key))})));
 const N=50,tb=i=>i>=N; // questions from N on are tiebreakers
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 // Shared state: g = where we are, p = players, a = answers, m = marks
@@ -134,7 +134,7 @@ function clock(l){const c=$('clock');if(!c)return;c.hidden=l==null;const t=l?Str
 function renderTV(){const g=G(),q=QS[g.i],id=(g.ph==='who'?'w'+g.w+'-'+(g.r||0):'')+g.i+(g.ph==='count'||g.ph==='lock'?'q':g.ph);app.className='tv';
 if(shown!==id){shown=id;let h='';
 if(g.ph==='lobby')h=`<h1>The Gilchrist - Lewis Christmas Quiz</h1><div class="two"><div><div id="qr"></div></div><div><p class="sm">Point your phone's camera at the code to join</p><h2 id="cnt" style="margin-top:2vh"></h2><div class="chips" id="who"></div></div></div>`;
-if(g.ph==='q'||g.ph==='count'||g.ph==='lock')h=`<header>${rd(q)}<span>Question ${q.k+1}${tb(g.i)?'':' of 10'}</span></header><section>${qText(q)}${near(g.i)?`<p class="sm">${RULE}</p>`:''}${mediaHTML(q)}${q.opts?`<div class="opts">${q.opts.map(o=>`<div>${esc(o)}</div>`).join('')}</div>`:''}</section><div id="clock" role="timer" hidden></div>${TEST?'':'<div class="sent" id="sent"></div>'}`;
+if(g.ph==='q'||g.ph==='count'||g.ph==='lock')h=`<header>${rd(q)}<span>Question ${q.k+1}${tb(g.i)?'':' of 10'}</span></header><section>${q.img?`<div class="duo ${q.text.length>58?'long':''}"><div>`:''}${qText(q)}${q.img?`</div><img src="img/${q.img}.svg" alt=""></div>`:''}${near(g.i)?`<p class="sm">${RULE}</p>`:''}${mediaHTML(q)}${q.opts?`<div class="opts">${q.opts.map(o=>`<div>${esc(o)}</div>`).join('')}</div>`:''}</section><div id="clock" role="timer" hidden></div>${TEST?'':'<div class="sent" id="sent"></div>'}`;
 if(g.ph==='clip')h=`<header>${rd(q)}<span>Watch closely</span></header><section class="clip">${clipHTML(q)}</section>`;
 if(g.ph==='break')h=`<section><h1>${pic(q.r+1)} That's round ${q.r+1} done</h1><p class="q">Answers come after round ${q.r+2}. Next up: ${esc(QS[g.i+1].round)}</p></section>`;
 if(g.ph==='mark')h=`<section><h1>Time for the answers</h1><p class="q">${q.r===4?'Round 5':'Rounds '+q.r+' and '+(q.r+1)}, then the scores.</p></section>`;
@@ -222,4 +222,4 @@ if(d.a==='send'){submit($('in').value);$('in').blur()}
 if(d.o!=null){submit(d.o);render()}});
 app.addEventListener('keydown',e=>{if(e.key==='Enter'){if(e.target.id==='in'){submit(e.target.value);e.target.blur()}if(e.target.id==='name'||e.target.id==='secret')document.querySelector('[data-a=join]').click()}});
 addEventListener('hashchange',()=>TEST&&location.hash.startsWith('#test')?openTest():location.reload());
-connect();if(TV){document.body.className='host';const t=document.createElement('script');window.onYouTubeIframeAPIReady=()=>{if(G().ph==='clip'&&$('yt'))watchClip(G().i)};t.src='https://www.youtube.com/iframe_api';document.head.append(t);awake();setInterval(playCarols,100);TEST?openTest():(render(),loadSongs().then(async()=>{for(const [u] of CAROLS)await song(u)}))}
+connect();if(TV){document.body.className='host';const t=document.createElement('script');window.onYouTubeIframeAPIReady=()=>{if(G().ph==='clip'&&$('yt'))watchClip(G().i)};t.src='https://www.youtube.com/iframe_api';document.head.append(t);awake();setInterval(playCarols,100);QS.forEach(q=>{if(q.img)new Image().src='img/'+q.img+'.svg'});TEST?openTest():(render(),loadSongs().then(async()=>{for(const [u] of CAROLS)await song(u)}))}
