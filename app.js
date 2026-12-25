@@ -199,7 +199,10 @@ if($('res')){const m=((D.m||{})[K(g.i)]||{})[me.id],a=((D.a||{})[K(g.i)]||{})[me
 function last(){const v=$('in')?.value.trim();if(v&&v!==sent)submit(v)}
 const render=()=>TV?renderTV():renderPhone();
 
-let sure=0;
+// Clearing a game always goes through a warning in the middle of the screen
+function askQuit(){document.getElementById('quit')?.remove();const w=document.createElement('dialog'),mid=!['lobby','end'].includes(G().ph);w.id='quit';
+w.innerHTML=`<h2>${mid?'Quit this game?':'Start a new game?'}</h2><p>All players, answers and scores will be lost.<br>This can't be undone.</p><div><button class="go" autofocus>${mid?'Keep playing':'Cancel'}</button><button class="bad">${mid?'Quit and lose all scores':'Clear everything'}</button></div>`;
+document.body.append(w);w.onclose=()=>w.remove();w.querySelector('.go').onclick=()=>w.close();w.querySelector('.bad').onclick=()=>{w.close();shown='';write('',{g:{i:-1,ph:'lobby',n:Math.max(Date.now(),(G().n||0)+1)}});render()};w.showModal()}
 app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,au=$('au');
 if(d.a==='step')step(),render();
 if(d.a==='endr'){if(!d.sure){d.sure=1;const t=b.textContent;b.textContent='Tap again to confirm';setTimeout(()=>{delete d.sure;if(b.isConnected)b.textContent=t},4000);return}endRound();render()}
@@ -211,7 +214,7 @@ if(d.a==='beep'){const c=new AudioContext();[523,659,784].forEach((f,i)=>{const 
 if(d.a==='play'&&!au.src){au.dataset.want=1;$('info').textContent='Loading the song'}
 else if(d.a==='play')au.paused?au.play().catch(()=>{$('info').textContent='This song would not play.'}):au.pause();
 if(d.a==='again'&&au.src){au.currentTime=0;au.play().catch(()=>{})}
-if(d.a==='new'){if(!sure){sure=1;const t=b.textContent;b.textContent=t==='Quit'?'Tap again to quit':'Tap again: clears everyone';setTimeout(()=>{sure=0;if(b.isConnected)b.textContent=t},4000);return}sure=0;shown='';write('',{g:{i:-1,ph:'lobby',n:Date.now()}});render()}
+if(d.a==='new')askQuit();
 if(d.x){if(d.sure){write('p/'+d.x,null);render()}else{b.dataset.sure=1;b.textContent='Tap again to remove'}}
 if(d.m){const p='m/'+K(G().i)+'/'+d.m,on=((D.m||{})[K(G().i)]||{})[d.m];write(p,near(G().i)?(on===.5?1:on===1?2:on?0:.5):QS[G().i].half?(on===.5?1:on?0:.5):on?0:1);render()}
 if(d.a==='join'){const n=$('name').value.trim();if(!n)return $('name').focus();me.n=n;me.s=$('secret').value.trim().replace(/\s+/g,' ');delete me.g;keep();awake();write('p/'+me.id,{n:me.n,s:me.s});render()}
